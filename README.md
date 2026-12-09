@@ -8,6 +8,7 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
   - Vídeo 2 (EC-05 a EC-09): [System Design Course – APIs, Databases, Caching, CDNs, Load Balancing & Production Infra](https://www.youtube.com/watch?v=C842vFY5kRo) — freeCodeCamp, ~2h05. Apesar do título, cobre escala e load balancing, design de APIs, protocolos, autenticação, autorização e segurança. Cache, CDN e bancos em profundidade ficam para outras partes do curso, fora deste vídeo.
   - Vídeo 3 (EC-10 a EC-12): [Design Software Systems Like a Senior Engineer – Complete Course](https://www.youtube.com/watch?v=soTfFFIQQ8U) — freeCodeCamp, ~3h17. Abre com um framework de entrevista (resumido em Fundamentos) e depois desenha três sistemas do zero: streaming de música, reserva de hotel e mensageiro.
   - Vídeo 4 (EC-13): [System Design for Beginners (2026)](https://www.youtube.com/watch?v=SE2KF-vxvS0) — KodeKloud, ~1h25. Um único app de fotos cresce de um servidor até réplicas e shards, e cada componente entra quando um problema pede. Traz labs próprios (load balancer, índice, cache, réplica), que o EC-13 transforma em etapas.
+  - Vídeos 5 e 6 (EC-14 e EC-15): [Design Ticketmaster](https://www.youtube.com/watch?v=fhdPyoO6aXI) (~59 min) e [Design Uber](https://www.youtube.com/watch?v=lsKU38RKQSo) (~1h03) — Hello Interview. Breakdowns de entrevista com um ex-staff engineer da Meta: um sistema por vídeo, seguindo o roteiro do canal (resumido em Fundamentos).
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -76,11 +77,16 @@ A porta de entrada mais suave do repositório, que pode ser feita antes de todas
 |----|---------|----------------------|-------------|--------|
 | [EC-13](estudos-de-caso/EC-13-app-de-fotos.md) | App de fotos (tipo Instagram) | monólito num servidor, índice composto e seu custo na escrita, app sem estado, sticky sessions, TTL vs invalidação, cache stampede, réplicas, failover, backup e PITR, sharding, hot shard | Iniciante/intermediário | ⬜ |
 
-### Próximos candidatos
+### Trilha 5 — recurso escasso sob pico (vídeos 5 e 6)
 
-O vídeo 1 cita estes problemas como variações dos mesmos padrões, mas não os resolve:
-- **Venda de ingressos (tipo Ticketmaster):** reserva de assento com lock e timer que libera o assento. O lock e a reserva pendente com expiração já estão no EC-11 (Etapas 2 e 3). Falta o pico extremo: milhares de pessoas no mesmo evento no mesmo segundo (fila virtual).
-- **Matching de motoristas (tipo Uber):** o mesmo motorista nunca vai para dois passageiros.
+O mesmo problema em dois sistemas: um recurso que só pode ir para uma pessoa (um assento, um motorista), segurado por alguns minutos ou segundos, enquanto milhares de pessoas o disputam ao mesmo tempo. Nos dois, o lock com TTL no Redis coordena, e o update condicional no banco garante. São os dois problemas que o vídeo 1 citava sem resolver. Pressupõem o EC-11 (update condicional e reserva pendente) e o EC-07 (tempo real).
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-14](estudos-de-caso/EC-14-venda-de-ingressos.md) | Venda de ingressos (tipo Ticketmaster) | reserva com TTL, lock distribuído, update condicional como garantia, autorizar e capturar, webhook, SSE com agregação, fila virtual, controle de admissão | Intermediário | ⬜ |
+| [EC-15](estudos-de-caso/EC-15-corridas-por-app.md) | Corridas por app (tipo Uber) | estado efêmero, escrita de alta frequência, R-tree, quad tree, geohash, matching com janela de oferta, lock com TTL, fila por região, oferta vs demanda | Intermediário/avançado | ⬜ |
+
+### Próximos candidatos
 
 O vídeo 3 só cita:
 - **Multirregião:** roteamento por latência, cache e busca por região com um primário único para escrita (hotel, 01:51:27), e uma pilha completa por região (mensageiro, 03:04:29).
@@ -142,6 +148,16 @@ A pirâmide do vídeo (00:48:57) resume a premissa deste repositório: planejame
 - **Ordem** (00:50:06): padrões de acesso primeiro, forma dos dados depois, tecnologia por último.
 - **Começar simples:** monólito (00:19:05) e escala vertical (00:24:24) até um número medido pedir outra coisa.
 
+### Roteiro do Hello Interview (vídeos 5 e 6)
+
+Requisitos → entidades principais → API → design de alto nível → deep dives (vídeo 5, 00:01:22). O que muda em relação aos roteiros anteriores:
+- **Requisitos funcionais:** no máximo três, no formato "o usuário deve conseguir...". O resto vai para uma lista explícita de fora de escopo, e o entrevistador confirma (vídeo 5, 00:08:14).
+- **Não funcionais específicos e com número:** "escalável" não diz nada. "Aguentar o pico de um show", "matching em menos de 1 minuto" ou "consistência forte na compra e disponibilidade na busca" dizem (vídeo 5, 00:04:27; vídeo 6, 00:06:53). São esses requisitos que escolhem os deep dives.
+- **Entidades antes do esquema:** listar só os nomes. As colunas aparecem no design de alto nível, cada vez que uma seta chega ao banco (vídeo 6, 00:12:18).
+- **Uma rota por requisito**, e o usuário sai do token no header, nunca do body (vídeo 5, 00:15:58).
+- **Contas só quando decidem algo:** sem estimativa de DAU e armazenamento logo no começo. A conta entra no meio do design, quando o resultado muda uma escolha, como as 600 mil posições por segundo do EC-15 (vídeo 5, 00:54:27; vídeo 6, 00:35:11). É a regra do vídeo 1 ("só os números que mudam decisões") levada ao pé da letra.
+- **Profundidade por nível:** pleno passa com o design de alto nível e boas respostas; sênior aprofunda dois pontos por conta própria; staff aprofunda mais e, de preferência, ensina algo ao entrevistador (vídeo 6, 00:32:48).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -150,13 +166,15 @@ A pirâmide do vídeo (00:48:57) resume a premissa deste repositório: planejame
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11 |
-| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15 |
+| Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
+| Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
+| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12 |
 | Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04 |
 | CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11 |
-| Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12 |
+| Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14 |
 | Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13 |
 | Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
 | Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12 |
@@ -166,6 +184,8 @@ A pirâmide do vídeo (00:48:57) resume a premissa deste repositório: planejame
 | Índice a partir da consulta lenta | Leitura que varre a tabela inteira; cada índice a mais custa escrita | EC-10, EC-13 |
 | Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13 |
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
+| Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
+| Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
 | Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13 |
 | Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
