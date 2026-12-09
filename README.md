@@ -6,6 +6,7 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
 - **Fontes:**
   - Vídeo 1 (EC-01 a EC-04): [System Design Interview Prep for Beginners (Full Course)](https://www.youtube.com/watch?v=oz5c88cO5P8) — YouTube, ~2h45
   - Vídeo 2 (EC-05 a EC-09): [System Design Course – APIs, Databases, Caching, CDNs, Load Balancing & Production Infra](https://www.youtube.com/watch?v=C842vFY5kRo) — freeCodeCamp, ~2h05. Apesar do título, cobre escala e load balancing, design de APIs, protocolos, autenticação, autorização e segurança. Cache, CDN e bancos em profundidade ficam para outras partes do curso, fora deste vídeo.
+  - Vídeo 3 (EC-10 a EC-12): [Design Software Systems Like a Senior Engineer – Complete Course](https://www.youtube.com/watch?v=soTfFFIQQ8U) — freeCodeCamp, ~3h17. Abre com um framework de entrevista (resumido em Fundamentos) e depois desenha três sistemas do zero: streaming de música, reserva de hotel e mensageiro.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -56,14 +57,27 @@ Pode ser feita antes ou em paralelo à trilha 1. O EC-05 abre a caixa-preta do l
 | [EC-08](estudos-de-caso/EC-08-autenticacao-autorizacao.md) | Autenticação e autorização | sessão vs JWT, refresh token, revogação, API keys, OAuth 2.0, OIDC, RBAC/ABAC/ACL | Intermediário | ⬜ |
 | [EC-09](estudos-de-caso/EC-09-seguranca-api.md) | Segurança de API | injeção, XSS, CSRF, CORS, WAF, rede privada, rate limiting em camadas | Iniciante/intermediário | ⬜ |
 
+### Trilha 3 — sistemas completos (vídeo 3)
+
+Cada EC junta, num sistema inteiro, vários conceitos das trilhas anteriores. O EC-12 pressupõe o EC-07. O EC-10 e o EC-11 podem ser feitos sozinhos, mas reaproveitam ideias já vistas (cache-aside, consistent hashing, idempotência).
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-10](estudos-de-caso/EC-10-streaming-musica.md) | Streaming de música (tipo Spotify) | object storage, URL assinada, `Range`, CDN com LRU, invalidação, réplicas de leitura, read-your-writes | Intermediário | ⬜ |
+| [EC-11](estudos-de-caso/EC-11-reserva-hotel.md) | Reserva de hotel (tipo Booking.com) | double booking, isolamento, `FOR UPDATE`, idempotência, pagamento fora da transação, cache de disponibilidade, Elasticsearch + CDC, sharding | Intermediário/avançado | ⬜ |
+| [EC-12](estudos-de-caso/EC-12-mensageiro.md) | Mensageiro (tipo WhatsApp) | entrega offline, recibos, registro de conexões, service discovery, grupos, vários dispositivos, Kafka + gravação em lote, modo degradado, criptografia ponta a ponta | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 1 cita estes problemas como variações dos mesmos padrões, mas não os resolve:
-- **Venda de ingressos (tipo Ticketmaster):** reserva de assento com lock e timer que libera o assento.
+- **Venda de ingressos (tipo Ticketmaster):** reserva de assento com lock e timer que libera o assento. O lock e a reserva pendente com expiração já estão no EC-11 (Etapas 2 e 3). Falta o pico extremo: milhares de pessoas no mesmo evento no mesmo segundo (fila virtual).
 - **Matching de motoristas (tipo Uber):** o mesmo motorista nunca vai para dois passageiros.
 
 O vídeo 2 adia para outras partes do curso:
-- **Banco sem ponto único de falha:** réplicas, failover e backup (o SPOF que sobra no EC-05).
+- **Banco sem ponto único de falha:** réplicas, failover e backup (o SPOF que sobra no EC-05). As réplicas de leitura entram no EC-10; failover e backup continuam de fora.
+
+O vídeo 3 só cita:
+- **Multirregião:** roteamento por latência, cache e busca por região com um primário único para escrita (hotel, 01:51:27), e uma pilha completa por região (mensageiro, 03:04:29).
 
 ---
 
@@ -90,18 +104,46 @@ Quatro perguntas que levam longe:
 Evite "SQL ou NoSQL?" (a decisão é sua, com base no padrão de acesso) e "precisa ser escalável?" (a resposta não informa nada).
 Erro mais comum: fazer a pergunta certa e depois ignorar a resposta (ex.: 10 mil usuários e um design multi-região).
 
+### O que é avaliado e como dividir o tempo (vídeo 3, 00:03 – 00:23)
+
+O desenho é só uma de cinco dimensões avaliadas (00:03:19):
+- **Comunicação e colaboração:** perguntar antes de supor e confirmar as premissas no caminho.
+- **Pensamento estruturado:** quebrar o problema vago em passos e saber em qual deles você está.
+- **Julgamento técnico:** justificar cada escolha (banco, cache, fila) pelos requisitos, não pelo hábito, e dizer qual alternativa foi descartada e por quê.
+- **Profundidade prática:** pensar em falhas e em escala, não só no caminho feliz.
+- **Gestão do tempo:** não gastar a entrevista inteira num bloco só.
+
+Cinco passos para 60 minutos (00:09:21):
+1. **Requisitos** funcionais e não funcionais, e o que fica de fora (5–10 min).
+2. **Dados e API** (15–20 min): entidades, chaves, índices, onde a consistência precisa ser forte, contratos e escolha do banco.
+3. **Arquitetura de alto nível** (15–20 min): o caminho de leitura e o de escrita, do cliente ao banco. Os passos 2 e 3 podem vir em qualquer ordem.
+4. **Gargalos, escala e confiabilidade** (5–10 min): pontos únicos de falha, fallbacks, redundância, monitoramento e alertas.
+5. **Trade-offs e extensões:** o que foi priorizado, o que foi sacrificado e o que muda com 10× a carga.
+
+Ao fim de cada passo, confirme com o entrevistador antes de seguir. É o roteiro do vídeo 1 com as estimativas dentro dos requisitos e o monitoramento dentro da confiabilidade.
+A pirâmide do vídeo (00:48:57) resume a premissa deste repositório: planejamento na base, escolha de tecnologia no meio, código no topo, a parte que exige menos raciocínio.
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
 |--------|----------------------|--------------|
-| Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04 |
+| Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04, EC-11 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
-| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11 |
+| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12 |
+| Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04 |
-| Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07 |
-| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07 |
-| App sem estado (estado no Redis/banco) | Escalar horizontalmente sem perder sessão ou carrinho | EC-05, EC-07, EC-08 |
-| Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06 |
+| CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11 |
+| Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12 |
+| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12 |
+| Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12 |
+| App sem estado (estado no Redis/banco) | Escalar horizontalmente sem perder sessão ou carrinho | EC-05, EC-07, EC-08, EC-10, EC-12 |
+| Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12 |
+| CDN | Conteúdo pesado e popular servido perto do usuário | EC-10 |
+| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10 |
+| Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
+| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12 |
+| Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
 | Defesa em camadas | Nenhuma proteção sozinha basta | EC-09 |
