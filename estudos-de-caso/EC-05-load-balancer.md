@@ -139,4 +139,4 @@ flowchart LR
 - Com dois LBs ativo/standby, metade da capacidade de balanceamento fica parada. Quando valeria ativo/ativo?
 
 ## Fora de escopo
-Balanceamento geográfico (vídeo ~00:22:02; só discutir no `NOTES.md`), DNS, LBs de hardware (F5, Citrix) e de nuvem (AWS ELB), balanceamento L4 (TCP), TLS no LB, SPOF do banco (replicação e failover).
+Balanceamento geográfico (vídeo ~00:22:02; só discutir no `NOTES.md`), DNS, LBs de hardware (F5, Citrix) e de nuvem (AWS ELB), balanceamento L4 (TCP), TLS no LB, SPOF do banco (replicação, failover e backup; estão no EC-13, Etapa 5).
