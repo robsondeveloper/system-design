@@ -126,4 +126,4 @@ flowchart LR
 - O que acontece no seu design durante 1 hora de e-mail fora do ar?
 
 ## Fora de escopo
-Provedores reais, templates e i18n, Kafka (alternativa válida; discutir no `NOTES.md`).
+Provedores reais, templates e i18n, Kafka (alternativa válida; discutir no `NOTES.md`; o EC-22 implementa um log como o dele).

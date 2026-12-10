@@ -11,6 +11,7 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
   - Vídeos 5 e 6 (EC-14 e EC-15): [Design Ticketmaster](https://www.youtube.com/watch?v=fhdPyoO6aXI) (~59 min) e [Design Uber](https://www.youtube.com/watch?v=lsKU38RKQSo) (~1h03) — Hello Interview. Breakdowns de entrevista com um ex-staff engineer da Meta: um sistema por vídeo, seguindo o roteiro do canal (resumido em Fundamentos).
   - Vídeo 7 (EC-16 a EC-18): [System Design Architecture Patterns Full Course in 2 Hours](https://www.youtube.com/watch?v=TnoW2ZrzUWI) — Cloud X Berry, ~2h05. Uma loja online fictícia atravessa cinco módulos de padrões: estrutura, entrada e comunicação, mensagens confiáveis, falhas e dados entre serviços. Cada padrão entra depois que a solução simples quebra, com o custo dito. Canal pequeno e vídeo recente. As contas conferem; os ECs apontam uma contradição (qual módulo carrega a loja) e o que o vídeo deixa de fora.
   - Vídeo 8 (EC-19 a EC-21): [Distributed Systems lecture series](https://www.youtube.com/playlist?list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB) — Martin Kleppmann (Universidade de Cambridge), 23 aulas curtas, ~7h. É a segunda metade do curso de sistemas concorrentes e distribuídos de Cambridge: modelos de sistema, tempo físico e lógico, broadcast, replicação, consenso (Raft), consistência e dois casos reais (edição colaborativa e Spanner). As aulas não desenham sistemas: ensinam algoritmos com pseudocódigo, e os ECs os transformam em três sistemas. As contas conferem. Dois pontos divergem de fontes primárias: a regra de commit do Raft dita na aula não tem a checagem de termo que as notas do curso trazem, e a espera no commit do Spanner é de ~8 ms em média, não 4 ms.
+  - Vídeos 9 a 11 (EC-22 a EC-24): [Kafka System Design Deep Dive](https://www.youtube.com/watch?v=DU8o-OTeoCc) (~44 min), [Design an Ad Click Aggregator](https://www.youtube.com/watch?v=Zcv_899yqhI) (~1h02) e [Top-K System Design](https://www.youtube.com/watch?v=y-tA2NW4LNY) (~1h32) — Hello Interview. O primeiro explica uma tecnologia; os outros dois desenham sistemas de streaming que a usam. As contas de escala conferem. Os ECs corrigem padrões do Kafka citados errado (retenção por tamanho, fator de replicação, `acks`), o checkpoint dispensado no agregador, o desenho final que o vídeo diz não ser Lambda e o descarte de eventos atrasados num sistema que prometeu resultado exato.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -108,6 +109,16 @@ Três sistemas que implementam os algoritmos das aulas do Kleppmann, cada um com
 | [EC-20](estudos-de-caso/EC-20-coordenacao-com-raft.md) | Serviço de coordenação com Raft (tipo etcd) | ordem total, replicação de máquina de estados, split brain, consenso, Raft (termos, eleição, log, regra de commit), fsync, leitura linearizável, compare-and-swap, fencing, 2PC tolerante a falhas, TrueTime | Avançado | ⬜ |
 | [EC-21](estudos-de-caso/EC-21-editor-colaborativo.md) | Editor colaborativo offline (tipo Google Docs) | consistência eventual forte, CRDT por operação e por estado, broadcast confiável, gossip, broadcast causal, OT, posições fracionárias, entrelaçamento, RGA, tombstones | Avançado | ⬜ |
 
+### Trilha 8 — streaming (vídeos 9 a 11)
+
+Um log particionado e dois sistemas que contam eventos em cima dele. Faça na ordem: o EC-22 constrói o log, o EC-23 traz janelas, watermark e checkpoint, e o EC-24 usa tudo isso para ordenar bilhões de itens. Pressupõem o EC-03 (fila com ack e DLQ), o EC-12 (Kafka em uso) e o EC-18 (ordem por chave).
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-22](estudos-de-caso/EC-22-log-distribuido.md) | Log distribuído particionado (tipo Kafka) | segmentos e offsets, chave de partição, partição quente, grupo de consumidores, commit de offset, ISR, `acks`, high watermark, produtor idempotente, compactação, retenção | Avançado | ⬜ |
+| [EC-23](estudos-de-caso/EC-23-agregador-de-cliques.md) | Agregador de cliques em anúncios | redirect com registro, agregação em lote vs stream, janela com watermark, upsert idempotente, checkpoint, agregação em dois níveis, deduplicação por impressão assinada, reconciliação, Lambda e Kappa | Avançado | ⬜ |
+| [EC-24](estudos-de-caso/EC-24-top-k.md) | Top-K de vídeos mais vistos | pré-agregação por janela, índice ordenado, merge de top-K por shard, cache pré-computado, folga para recuperar, janela deslizante, eventos atrasados, count-min sketch | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
@@ -119,6 +130,9 @@ O vídeo 7 só cita:
 O vídeo 8 só cita:
 - **Tolerância a falhas bizantinas:** 3f + 1 nós para tolerar f nós maliciosos, e assinaturas digitais (aula 2.2, 00:05:01 e 00:06:02). O consenso bizantino só é mencionado, como coisa de blockchains (aula 6.1, 00:09:40).
 - **Grupo de nós que muda:** as aulas assumem um conjunto fixo e conhecido de nós (aula 4.2, 00:00:48). A entrada e a saída de nós no Raft ficam de fora do EC-20.
+
+Os vídeos 10 e 11 só citam:
+- **OLAP em tempo real e séries temporais:** Druid, Pinot e ClickHouse fazem a pré-agregação dentro do banco, com views materializadas; TimescaleDB, com agregados contínuos (vídeo 11, 01:25:08 – 01:30:02). O EC-24 só os discute.
 
 Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), e a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos).
 
@@ -209,22 +223,32 @@ Antes de escolher um algoritmo, o curso do Kleppmann diz o que se supõe sobre a
 - **Qual "consistência"?** A palavra tem vários sentidos (aula 7.1, 00:00:09): o C do ACID, read-after-write, linearizabilidade, eventual. E linearizabilidade não é serializabilidade (aula 7.2, 00:03:14).
 - **Quanta coordenação cada garantia pede?** Da mais cara à mais barata (aula 7.3, 00:10:58): commit atômico fala com todos; consenso e compare-and-swap, com uma maioria e com timeouts; leitura e escrita linearizáveis, com uma maioria e sem relógio; consistência eventual não espera ninguém.
 
+### Roteiro de infraestrutura do Hello Interview (vídeos 10 e 11)
+
+Quando o sistema não tem um usuário final (um agregador, um top-K), o roteiro dos vídeos 5 e 6 muda:
+- **Interface e fluxo de dados no lugar de entidades e API:** o que entra, o que sai e a lista de passos entre um e outro. O design de alto nível segue essa lista (vídeo 10, 00:02:24 – 00:03:18).
+- **Requisitos que mudam a solução:** janela fixa ou deslizante, exato ou aproximado. Uma diferença pequena no requisito leva a um desenho bem diferente, e o candidato fixa a versão simples e confirma (vídeo 11, 00:07:26, 00:10:21).
+- **Um requisito pode limitar outro:** um atraso máximo de 1 minuto também limita o TTL de qualquer cache no caminho (vídeo 11, 00:14:08).
+- **Começar pelo que funciona e otimizar depois:** é mais fácil otimizar um sistema que funciona do que fazer funcionar um otimizado (vídeo 11, 00:05:46).
+- **A conta no meio do design, para decidir:** 70 bilhões por dia viram ~800 mil escritas por segundo, e só então o banco único é descartado (vídeo 11, 00:37:50 – 00:42:30).
+- **Aproximar só se ninguém se importar:** quem perceberia se a resposta estivesse errada, e se importaria (vídeo 11, 01:11:55)?
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
 |--------|----------------------|--------------|
 | Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04, EC-11, EC-13 |
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
-| Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13 |
+| Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
 | Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18 |
-| Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21 |
+| Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
-| Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18 |
+| Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18 |
 | CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11, EC-18 |
 | Saga + compensação | Uma ação de negócio em vários bancos, sem transação distribuída | EC-11, EC-14, EC-18 |
@@ -247,7 +271,7 @@ Antes de escolher um algoritmo, o curso do Kleppmann diz o que se supõe sobre a
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
-| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13 |
+| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24 |
 | Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
@@ -264,4 +288,12 @@ Antes de escolher um algoritmo, o curso do Kleppmann diz o que se supõe sobre a
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
 | Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20 |
+| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24 |
+| Grupo de consumidores (cada partição com um dono) | Escalar o consumo sem processar o mesmo evento duas vezes | EC-12, EC-22 |
+| Chave salgada ou agregação em dois níveis | Uma chave com tráfego demais para uma partição só | EC-22, EC-23 |
+| Pré-agregação (lote ou janela) | Consulta que soma milhões de eventos a cada leitura | EC-23, EC-24 |
+| Janela com watermark | Decidir quando um minuto está completo, com eventos atrasados | EC-23, EC-24 |
+| Checkpoint (estado e posição juntos) + upsert | Agregador que cai sem perder nem contar de novo | EC-23, EC-24 |
+| Reconciliação em lote (Lambda) | O caminho rápido erra às vezes; o lento confere e corrige | EC-11, EC-23 |
+| Estrutura probabilística (count-min sketch) | Contar bilhões de itens com memória fixa e erro conhecido | EC-24 |
 | Defesa em camadas | Nenhuma proteção sozinha basta | EC-09 |

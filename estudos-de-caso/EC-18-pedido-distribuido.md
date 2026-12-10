@@ -249,4 +249,4 @@ flowchart LR
 - O modelo de leitura saiu errado por um bug na projeção. De onde ele é reconstruído no seu desenho?
 
 ## Fora de escopo
-Event sourcing (o vídeo só o define, 01:56:53), transações do Kafka (exactly-once dentro do broker), motores de saga prontos (só na comparação da Etapa 4), cache (EC-13), timeouts, retries e circuit breaker nas chamadas síncronas (EC-17), lock distribuído (EC-14 e EC-15), multirregião.
+Event sourcing (o vídeo só o define, 01:56:53), transações do Kafka (exactly-once dentro do broker; opcional no EC-22, Etapa 5), motores de saga prontos (só na comparação da Etapa 4), cache (EC-13), timeouts, retries e circuit breaker nas chamadas síncronas (EC-17), lock distribuído (EC-14 e EC-15), multirregião.

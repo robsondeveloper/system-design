@@ -159,4 +159,4 @@ flowchart LR
 - A pirâmide do vídeo (00:48:57) põe o planejamento na base e o código no topo. Neste EC, quais decisões você tomou antes de escrever código, e quais só apareceram medindo?
 
 ## Fora de escopo
-Transcodificação para várias qualidades (o seed pode gerar as três versões), DRM, recomendações, assinatura e pagamento, autenticação real (EC-08), sharding do banco (vídeo 00:47:33; está no EC-11), replicação do storage entre regiões (vídeo 00:48:02; só discutir no `NOTES.md`), pipeline de analytics.
+Transcodificação para várias qualidades (o seed pode gerar as três versões), DRM, recomendações, assinatura e pagamento, autenticação real (EC-08), sharding do banco (vídeo 00:47:33; está no EC-11), replicação do storage entre regiões (vídeo 00:48:02; só discutir no `NOTES.md`), pipeline de analytics (EC-23 e EC-24).
