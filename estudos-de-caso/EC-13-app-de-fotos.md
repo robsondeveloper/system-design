@@ -250,7 +250,7 @@ flowchart LR
 - Com a sessão no Redis, sticky session ainda atrapalha? Em que caso ela ajuda?
 - O vídeo trata privacidade com invalidação e sem TTL. Depois da corrida da Etapa 4, você cachearia a checagem de privacidade?
 - Cache e réplica de leitura servem dado possivelmente velho. Quando cada um compensa? O que acontece quando os dois se juntam?
-- Quem decide que o primário morreu? Se o monitor só perdeu a rede e o primário continua vivo, o que acontece? Por que Patroni e ferramentas parecidas usam consenso (etcd, Consul) para decidir?
+- Quem decide que o primário morreu? Se o monitor só perdeu a rede e o primário continua vivo, o que acontece? Por que Patroni e ferramentas parecidas usam consenso (etcd, Consul) para decidir? (O EC-20 implementa esse consenso.)
 - Replicação síncrona trava as escritas se as réplicas caírem. Para fotos, que "nunca podem ser perdidas" (00:13:42), o que vale mais: aceitar a escrita ou garantir a cópia?
 - O vídeo diz para particionar o mais tarde possível (01:23:39). Quanto tempo de crescimento o índice, o cache e as réplicas compraram antes disso?
 - Com quantos seguidos o feed por consulta (fan-out on read) deixa de caber em 200 ms? A partir daí, o que o EC-04 muda?

@@ -10,6 +10,7 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
   - Vídeo 4 (EC-13): [System Design for Beginners (2026)](https://www.youtube.com/watch?v=SE2KF-vxvS0) — KodeKloud, ~1h25. Um único app de fotos cresce de um servidor até réplicas e shards, e cada componente entra quando um problema pede. Traz labs próprios (load balancer, índice, cache, réplica), que o EC-13 transforma em etapas.
   - Vídeos 5 e 6 (EC-14 e EC-15): [Design Ticketmaster](https://www.youtube.com/watch?v=fhdPyoO6aXI) (~59 min) e [Design Uber](https://www.youtube.com/watch?v=lsKU38RKQSo) (~1h03) — Hello Interview. Breakdowns de entrevista com um ex-staff engineer da Meta: um sistema por vídeo, seguindo o roteiro do canal (resumido em Fundamentos).
   - Vídeo 7 (EC-16 a EC-18): [System Design Architecture Patterns Full Course in 2 Hours](https://www.youtube.com/watch?v=TnoW2ZrzUWI) — Cloud X Berry, ~2h05. Uma loja online fictícia atravessa cinco módulos de padrões: estrutura, entrada e comunicação, mensagens confiáveis, falhas e dados entre serviços. Cada padrão entra depois que a solução simples quebra, com o custo dito. Canal pequeno e vídeo recente. As contas conferem; os ECs apontam uma contradição (qual módulo carrega a loja) e o que o vídeo deixa de fora.
+  - Vídeo 8 (EC-19 a EC-21): [Distributed Systems lecture series](https://www.youtube.com/playlist?list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB) — Martin Kleppmann (Universidade de Cambridge), 23 aulas curtas, ~7h. É a segunda metade do curso de sistemas concorrentes e distribuídos de Cambridge: modelos de sistema, tempo físico e lógico, broadcast, replicação, consenso (Raft), consistência e dois casos reais (edição colaborativa e Spanner). As aulas não desenham sistemas: ensinam algoritmos com pseudocódigo, e os ECs os transformam em três sistemas. As contas conferem. Dois pontos divergem de fontes primárias: a regra de commit do Raft dita na aula não tem a checagem de termo que as notas do curso trazem, e a espera no commit do Spanner é de ~8 ms em média, não 4 ms.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -97,6 +98,16 @@ Uma loja que vira serviços, e os padrões que a rede passa a exigir. O EC-16 ve
 | [EC-17](estudos-de-caso/EC-17-checkout-resiliente.md) | Checkout resiliente | lei de Little, falha em cascata, timeouts e deadline, retry com backoff e jitter, timeout ambíguo e reconciliação, circuit breaker, bulkhead, degradação graciosa, correlation ID | Intermediário | ⬜ |
 | [EC-18](estudos-de-caso/EC-18-pedido-distribuido.md) | Pedido distribuído | outbox, consumidor idempotente, ordem por chave, DLQ com reprocessamento, 2PC e locks presos, saga (coreografia e orquestração), compensação, CQRS e projeção | Avançado | ⬜ |
 
+### Trilha 7 — fundamentos de sistemas distribuídos (vídeo 8)
+
+Três sistemas que implementam os algoritmos das aulas do Kleppmann, cada um com um verificador que prova a garantia em vez de supô-la. Comece pelo EC-19, que traz os relógios, o quórum e o verificador de linearizabilidade usado no EC-20. O EC-20 e o EC-21 vêm depois, em qualquer ordem. Pressupõem o EC-17 (timeouts e retries) e o EC-13 (réplicas com primário e failover). São mais teóricos que as outras trilhas: vale ler o pseudocódigo das [notas do curso](https://www.cl.cam.ac.uk/teaching/2122/ConcDisSys/dist-sys-notes.pdf) junto com cada aula.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-19](estudos-de-caso/EC-19-chave-valor-replicado.md) | Chave-valor replicado sem líder (tipo Dynamo) | relógio de parede vs monotônico, skew, Lamport, vetor de versão, LWW vs irmãos, idempotência, tombstone, anti-entropia, quórum, read repair, linearizabilidade, ABD, CAP | Avançado | ⬜ |
+| [EC-20](estudos-de-caso/EC-20-coordenacao-com-raft.md) | Serviço de coordenação com Raft (tipo etcd) | ordem total, replicação de máquina de estados, split brain, consenso, Raft (termos, eleição, log, regra de commit), fsync, leitura linearizável, compare-and-swap, fencing, 2PC tolerante a falhas, TrueTime | Avançado | ⬜ |
+| [EC-21](estudos-de-caso/EC-21-editor-colaborativo.md) | Editor colaborativo offline (tipo Google Docs) | consistência eventual forte, CRDT por operação e por estado, broadcast confiável, gossip, broadcast causal, OT, posições fracionárias, entrelaçamento, RGA, tombstones | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
@@ -104,6 +115,10 @@ O vídeo 3 só cita:
 
 O vídeo 7 só cita:
 - **Event sourcing:** guardar cada mudança como evento e refazer o estado relendo-os (01:56:53). O vídeo só o define e o separa de CQRS.
+
+O vídeo 8 só cita:
+- **Tolerância a falhas bizantinas:** 3f + 1 nós para tolerar f nós maliciosos, e assinaturas digitais (aula 2.2, 00:05:01 e 00:06:02). O consenso bizantino só é mencionado, como coisa de blockchains (aula 6.1, 00:09:40).
+- **Grupo de nós que muda:** as aulas assumem um conjunto fixo e conhecido de nós (aula 4.2, 00:00:48). A entrada e a saída de nós no Raft ficam de fora do EC-20.
 
 Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), e a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos).
 
@@ -183,6 +198,17 @@ O curso apresenta cada padrão sempre do mesmo jeito: o problema, a solução si
 
 Em entrevista, quando perguntarem quando você *não* usaria um padrão, diga o custo primeiro e depois o sinal que faz valer a pena pagá-lo (00:30:04).
 
+### Modelo de sistema antes do algoritmo (vídeo 8)
+
+Antes de escolher um algoritmo, o curso do Kleppmann diz o que se supõe sobre a rede, os nós e o tempo. O resultado é mais uma lista de perguntas para revisar um desenho:
+- **Precisa mesmo ser distribuído?** Se o problema cabe numa máquina, fique nela. Distribuir abre uma caixa de Pandora de problemas (aula 1.1, 00:14:05).
+- **Qual é o modelo?** Rede confiável, com perda ou arbitrária; nós que param, que voltam ou que mentem; tempo síncrono, parcialmente síncrono ou assíncrono (aula 2.3, 00:18:58). Errar o modelo derruba o algoritmo (00:19:30). O padrão dos sistemas reais é parcialmente síncrono com crash-recovery (aula 6.1, 00:06:38).
+- **O que um timeout prova?** Nada: a mensagem se perdeu ou atrasou, o nó pausou ou morreu, e não dá para distinguir (aula 2.4, 00:05:55).
+- **Qual relógio?** O de parede para datas e o monotônico para durações (aula 3.2, 00:13:01). Nenhum dos dois ordena eventos entre máquinas; para isso existem os relógios lógicos (aula 4.1).
+- **O relógio sustenta a segurança ou só a vivacidade?** No Raft, só a vivacidade (aula 6.1, 00:08:41). Um lease, por exemplo, põe a segurança na conta do relógio.
+- **Qual "consistência"?** A palavra tem vários sentidos (aula 7.1, 00:00:09): o C do ACID, read-after-write, linearizabilidade, eventual. E linearizabilidade não é serializabilidade (aula 7.2, 00:03:14).
+- **Quanta coordenação cada garantia pede?** Da mais cara à mais barata (aula 7.3, 00:10:58): commit atômico fala com todos; consenso e compare-and-swap, com uma maioria e com timeouts; leitura e escrita linearizáveis, com uma maioria e sem relógio; consistência eventual não espera ninguém.
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -191,12 +217,12 @@ Em entrevista, quando perguntarem quando você *não* usaria um padrão, diga o 
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18 |
@@ -222,10 +248,20 @@ Em entrevista, quando perguntarem quando você *não* usaria um padrão, diga o 
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
 | Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13 |
-| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13 |
+| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
 | Núcleo isolado (portas e adaptadores) | Regra de negócio presa ao banco e ao framework: lenta de testar e cara de trocar | EC-16 |
 | Monólito modular, extração por motivo medido | Dividir só o que tem razão; a rede passa a cobrar latência, falha parcial e duplicata | EC-13, EC-15, EC-16 |
 | API gateway (roteamento, checagens comuns, agregação) | Cliente preso ao layout interno, checagem repetida em cada serviço, muitas idas e voltas no celular | EC-02, EC-16 |
+| Quórum (r + w > n) + read repair + anti-entropia | Ler a escrita mais recente com réplicas fora, e réplicas que convergem sozinhas | EC-19 |
+| Relógio lógico (Lamport) | Ordenar eventos sem confiar no relógio de parede, cujo skew pode passar do intervalo entre eles | EC-19, EC-21 |
+| Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
+| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21 |
+| Consenso (Raft) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20 |
+| Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20 |
+| 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
+| CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21 |
+| Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20 |
 | Defesa em camadas | Nenhuma proteção sozinha basta | EC-09 |
