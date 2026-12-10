@@ -9,6 +9,7 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
   - Vídeo 3 (EC-10 a EC-12): [Design Software Systems Like a Senior Engineer – Complete Course](https://www.youtube.com/watch?v=soTfFFIQQ8U) — freeCodeCamp, ~3h17. Abre com um framework de entrevista (resumido em Fundamentos) e depois desenha três sistemas do zero: streaming de música, reserva de hotel e mensageiro.
   - Vídeo 4 (EC-13): [System Design for Beginners (2026)](https://www.youtube.com/watch?v=SE2KF-vxvS0) — KodeKloud, ~1h25. Um único app de fotos cresce de um servidor até réplicas e shards, e cada componente entra quando um problema pede. Traz labs próprios (load balancer, índice, cache, réplica), que o EC-13 transforma em etapas.
   - Vídeos 5 e 6 (EC-14 e EC-15): [Design Ticketmaster](https://www.youtube.com/watch?v=fhdPyoO6aXI) (~59 min) e [Design Uber](https://www.youtube.com/watch?v=lsKU38RKQSo) (~1h03) — Hello Interview. Breakdowns de entrevista com um ex-staff engineer da Meta: um sistema por vídeo, seguindo o roteiro do canal (resumido em Fundamentos).
+  - Vídeo 7 (EC-16 a EC-18): [System Design Architecture Patterns Full Course in 2 Hours](https://www.youtube.com/watch?v=TnoW2ZrzUWI) — Cloud X Berry, ~2h05. Uma loja online fictícia atravessa cinco módulos de padrões: estrutura, entrada e comunicação, mensagens confiáveis, falhas e dados entre serviços. Cada padrão entra depois que a solução simples quebra, com o custo dito. Canal pequeno e vídeo recente. As contas conferem; os ECs apontam uma contradição (qual módulo carrega a loja) e o que o vídeo deixa de fora.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -86,15 +87,25 @@ O mesmo problema em dois sistemas: um recurso que só pode ir para uma pessoa (u
 | [EC-14](estudos-de-caso/EC-14-venda-de-ingressos.md) | Venda de ingressos (tipo Ticketmaster) | reserva com TTL, lock distribuído, update condicional como garantia, autorizar e capturar, webhook, SSE com agregação, fila virtual, controle de admissão | Intermediário | ⬜ |
 | [EC-15](estudos-de-caso/EC-15-corridas-por-app.md) | Corridas por app (tipo Uber) | estado efêmero, escrita de alta frequência, R-tree, quad tree, geohash, matching com janela de oferta, lock com TTL, fila por região, oferta vs demanda | Intermediário/avançado | ⬜ |
 
+### Trilha 6 — padrões de arquitetura numa loja (vídeo 7)
+
+Uma loja que vira serviços, e os padrões que a rede passa a exigir. O EC-16 vem primeiro. O EC-17 e o EC-18 partem dele e podem ser feitos em qualquer ordem. Pressupõem o EC-03 (filas, DLQ, outbox) e o EC-11 (idempotência, update condicional e reconciliação). O rate limit do curso é o do EC-02 e o cache é o do EC-13: os dois entram prontos.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-16](estudos-de-caso/EC-16-monolito-modular-e-servicos.md) | Loja online: do monólito modular aos serviços | arquitetura hexagonal (portas e adaptadores), monólito modular, extração de serviço por motivo medido, custo da rede, API gateway, agregação, BFF, síncrono vs evento, pub/sub | Intermediário | ⬜ |
+| [EC-17](estudos-de-caso/EC-17-checkout-resiliente.md) | Checkout resiliente | lei de Little, falha em cascata, timeouts e deadline, retry com backoff e jitter, timeout ambíguo e reconciliação, circuit breaker, bulkhead, degradação graciosa, correlation ID | Intermediário | ⬜ |
+| [EC-18](estudos-de-caso/EC-18-pedido-distribuido.md) | Pedido distribuído | outbox, consumidor idempotente, ordem por chave, DLQ com reprocessamento, 2PC e locks presos, saga (coreografia e orquestração), compensação, CQRS e projeção | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
 - **Multirregião:** roteamento por latência, cache e busca por região com um primário único para escrita (hotel, 01:51:27), e uma pilha completa por região (mensageiro, 03:04:29).
 
-O vídeo 4 promete para mais adiante no curso:
-- **Separar o monólito em serviços:** tirar do monólito do EC-13 o pedaço que justificar (o upload com as miniaturas, por exemplo) para escalá-lo sozinho (00:19:33, 00:21:07), e medir o que a rede entre serviços passa a custar (00:20:15).
+O vídeo 7 só cita:
+- **Event sourcing:** guardar cada mudança como evento e refazer o estado relendo-os (01:56:53). O vídeo só o define e o separa de CQRS.
 
-O banco sem ponto único de falha, que o vídeo 2 adiava, entrou no EC-13 (Etapa 5: failover e backup).
+Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), e a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos).
 
 ---
 
@@ -158,6 +169,20 @@ Requisitos → entidades principais → API → design de alto nível → deep d
 - **Contas só quando decidem algo:** sem estimativa de DAU e armazenamento logo no começo. A conta entra no meio do design, quando o resultado muda uma escolha, como as 600 mil posições por segundo do EC-15 (vídeo 5, 00:54:27; vídeo 6, 00:35:11). É a regra do vídeo 1 ("só os números que mudam decisões") levada ao pé da letra.
 - **Profundidade por nível:** pleno passa com o design de alto nível e boas respostas; sênior aprofunda dois pontos por conta própria; staff aprofunda mais e, de preferência, ensina algo ao entrevistador (vídeo 6, 00:32:48).
 
+### O problema antes do padrão (vídeo 7)
+
+O curso apresenta cada padrão sempre do mesmo jeito: o problema, a solução simples e onde ela quebra, e só então o padrão, com o que ele custa (00:02:16). O resultado é uma lista de perguntas para revisar qualquer desenho:
+- **Cada seta:** quem chama precisa da resposta para continuar? Se precisa, é chamada com timeout. Se não, é evento, e a tela mostra o status real (00:44:54).
+- **Cada mensagem:** e se ela chegar atrasada, duas vezes ou nunca (00:41:26)?
+- **Duas escritas seguidas em dois sistemas:** e se o processo morrer entre elas (00:51:46)?
+- **Cada dependência:** se ela ficar lenta, o que mais ela para (01:28:21)?
+- **Cada "é só fazer retry":** a chamada é idempotente? Quais erros recebem retry? Tem backoff com jitter? Qual camada faz o retry (01:21:24)?
+- **Cada padrão:** como saberíamos que ele está funcionando (01:32:29)?
+- **Cada divisão em serviços:** que problema ela resolve? "Mais moderno" não é resposta (00:19:27).
+- **Cada nome novo de padrão:** que problema ele resolve, antes de como funciona (02:05:31)?
+
+Em entrevista, quando perguntarem quando você *não* usaria um padrão, diga o custo primeiro e depois o sinal que faz valer a pena pagá-lo (00:30:04).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -166,18 +191,28 @@ Requisitos → entidades principais → API → design de alto nível → deep d
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
-| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15 |
+| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12 |
-| Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04 |
-| CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11 |
-| Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18 |
+| Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
+| Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18 |
+| DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18 |
+| CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11, EC-18 |
+| Saga + compensação | Uma ação de negócio em vários bancos, sem transação distribuída | EC-11, EC-14, EC-18 |
+| CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18 |
+| Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14, EC-16 |
+| Chamada síncrona vs evento | Cadeia de chamadas: o cliente espera a soma, e qualquer falha derruba o pedido | EC-03, EC-16 |
 | Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13 |
 | Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
-| Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12 |
+| Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12, EC-17 |
+| Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
+| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17 |
+| Circuit breaker | Dependência fora do ar por minutos: parar de chamar e falhar rápido | EC-03, EC-17 |
+| Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17 |
+| Correlation ID + um sinal por padrão | Seguir um pedido entre serviços e saber que cada proteção funciona | EC-17 |
 | App sem estado (estado no Redis/banco) | Escalar horizontalmente sem perder sessão ou carrinho | EC-05, EC-07, EC-08, EC-10, EC-12, EC-13 |
 | Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12, EC-13 |
 | CDN | Conteúdo pesado e popular servido perto do usuário | EC-10 |
@@ -190,4 +225,7 @@ Requisitos → entidades principais → API → design de alto nível → deep d
 | Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
+| Núcleo isolado (portas e adaptadores) | Regra de negócio presa ao banco e ao framework: lenta de testar e cara de trocar | EC-16 |
+| Monólito modular, extração por motivo medido | Dividir só o que tem razão; a rede passa a cobrar latência, falha parcial e duplicata | EC-13, EC-15, EC-16 |
+| API gateway (roteamento, checagens comuns, agregação) | Cliente preso ao layout interno, checagem repetida em cada serviço, muitas idas e voltas no celular | EC-02, EC-16 |
 | Defesa em camadas | Nenhuma proteção sozinha basta | EC-09 |
