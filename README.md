@@ -68,6 +68,18 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - o executor que só agenda a próxima ocorrência depois de um sucesso para o cron na primeira falha.
 
     O vídeo também omite o pico do minuto zero, as execuções perdidas, o heartbeat do job longo, o limite de tentativas, o fuso e o horário de verão, e as regras de disparo do DAG. O Kafka, que o vídeo descarta pela partição presa, ganhou filas (share groups) prontas para produção em 2026.
+  - Vídeo 26 (EC-34): [Lecture 9: More Replication, CRAQ](https://www.youtube.com/watch?v=IXHzbCuADt0) (~78 min, MIT 6.824, primavera de 2020, Robert Morris). A aula termina o ZooKeeper (API, mini-transações, locks com e sem efeito manada) e apresenta a replicação em cadeia com um gerente de configuração. Acaba antes de mostrar o mecanismo do CRAQ. O EC confere a aula nos artigos do CRAQ (Terrace e Freedman, 2009), da replicação em cadeia (van Renesse e Schneider, 2004) e do ZooKeeper (Hunt et al., 2010), e na tese do Ongaro (2014). Corrige dois pontos:
+    - a aula diz que não importa se o nó que o gerente tirou da cadeia está morto ou não. Importa: vivo e isolado, ele responde com dado velho a quem ainda tem a configuração antiga. O artigo da cadeia evita o caso supondo fail-stop, e a saída real é um lease;
+    - no Raft, os seguidores também podem responder leituras, pedindo ao líder o readIndex (tese, §6.4). É o truque da consulta de versão do CRAQ.
+
+    A aula também omite:
+    - como o CRAQ funciona (versões limpas e sujas);
+    - que o ganho de leitura cai de ~3× para ~2× com escrita pesada;
+    - que a latência de escrita cresce com a cadeia;
+    - que t nós aguentam t − 1 quedas;
+    - a lista `Sent` do reenvio;
+    - o test-and-set na cadeia;
+    - o dono do lock que acorda depois de perdê-lo.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -232,6 +244,14 @@ Os ECs anteriores processam o que chega. Aqui o trabalho é disparado pelo reló
 | ID | Sistema | Conceitos principais | Dificuldade | Status |
 |----|---------|----------------------|-------------|--------|
 | [EC-33](estudos-de-caso/EC-33-agendador-de-jobs.md) | Agendador de jobs distribuído com cron e DAGs (tipo Airflow) | tabela como fila com horário, claim com `SKIP LOCKED`, MVCC, lease e heartbeat, tentativa como fencing token, retry com limite e DLQ, ocorrência única por horário, política de sobreposição e de execuções perdidas, DAG com epochs, ciclo e ordenação topológica, regras de disparo, empurrar vs partição vs puxar, filas por nível e MLFQ, trava com prazo, fencing, idempotência, minuto zero e hash estável, fuso e horário de verão, histórico particionado | Intermediário/avançado | ⬜ |
+
+### Trilha 16 — réplicas em fila (vídeo 26)
+
+O EC-20 replica com uma maioria que vota em cada escrita. Aqui a maioria fica só no gerente de configuração, e os dados seguem por uma cadeia que não vota. O líder carrega menos, a cadeia tolera mais quedas, e a leitura pode ir a qualquer réplica. Pressupõe o EC-19 (verificador de linearizabilidade) e o EC-20 (consenso e lease). O EC-25 ajuda na detecção de quedas, e o EC-33, nos locks.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-34](estudos-de-caso/EC-34-replicacao-em-cadeia.md) | Armazenamento replicado em cadeia com leitura em qualquer réplica (tipo CRAQ) | replicação em cadeia, commit na cauda, pipeline, primário/backup, carga do líder, fail-stop, gerente de configuração, t − 1 quedas com t nós, lista `Sent`, deduplicação, split brain, ZooKeeper (efêmeros, sequenciais, watch, versão), epoch, znode ready, muitas cadeias, CRAQ (versões limpas e sujas, consulta de versão), modos de consistência, test-and-set e incremento na cabeça, mini-transação, efeito manada, lock sem manada, fencing, lease de leitura, partição parcial, nó lento | Avançado | ⬜ |
 
 ### Próximos candidatos
 
@@ -412,6 +432,16 @@ Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cr
 - **Todo mundo no minuto zero?** Espalhe com um hash estável do nome, não com o relógio de cada um.
 - **Em que fuso, e com qual regra para o horário de verão?** "Às 2:30" pode não existir num dia e existir duas vezes em outro.
 
+### Réplicas em cadeia (vídeo 26)
+
+Perguntas para revisar um desenho que replica dados:
+- **Quem decide quem está vivo?** Se cada réplica decide sozinha, uma partição cria duas cópias que aceitam escritas (split brain). Ponha a decisão num lugar só, com consenso, e faça as réplicas obedecerem.
+- **O consenso precisa estar em cada escrita?** Pode ficar só na configuração, que é pequena e muda pouco. Os dados seguem sem votar, e t réplicas aguentam t − 1 quedas.
+- **Quem manda cada escrita a quem?** Um líder que manda a todas as réplicas paga a rede de todas. Uma cadeia divide esse custo e paga em latência, que cresce com o número de réplicas.
+- **A réplica sabe se está atrasada?** Se toda escrita passa por ela, sabe, e pode responder sozinha quando não há nada pendente. Se a escrita confirma por maioria, ela pode ter ficado fora da maioria e precisa perguntar.
+- **O nó que saiu sabe que saiu?** Não. Proteja as escritas com um epoch em cada mensagem, e as leituras com um lease. O lease depende do relógio.
+- **Quantos acordam quando o lock é liberado?** Se todos acordam, são N² pedidos. Cada um deve esperar só quem está na frente.
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -419,13 +449,13 @@ Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cr
 | Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04, EC-11, EC-13 |
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30 |
-| Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02, EC-31 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31, EC-32, EC-33 |
+| Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02, EC-31, EC-34 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31, EC-32, EC-33, EC-34 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18, EC-31, EC-33 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31, EC-32, EC-33 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31, EC-32, EC-33, EC-34 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18, EC-31, EC-33 |
@@ -434,11 +464,11 @@ Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cr
 | CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18, EC-29 |
 | Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14, EC-16 |
 | Chamada síncrona vs evento | Cadeia de chamadas: o cliente espera a soma, e qualquer falha derruba o pedido | EC-03, EC-16 |
-| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13, EC-25 |
+| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13, EC-25, EC-34 |
 | Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
 | Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12, EC-17 |
 | Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
-| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17, EC-31, EC-33 |
+| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17, EC-31, EC-33, EC-34 |
 | Circuit breaker | Dependência fora do ar por minutos: parar de chamar e falhar rápido | EC-03, EC-17 |
 | Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17, EC-30 |
 | Correlation ID + um sinal por padrão | Seguir um pedido entre serviços e saber que cada proteção funciona | EC-17 |
@@ -450,8 +480,8 @@ Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cr
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
-| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24, EC-31 |
-| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19, EC-30, EC-31 |
+| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24, EC-31, EC-34 |
+| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19, EC-30, EC-31, EC-34 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13, EC-32 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
 | Núcleo isolado (portas e adaptadores) | Regra de negócio presa ao banco e ao framework: lenta de testar e cara de trocar | EC-16 |
@@ -462,11 +492,11 @@ Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cr
 | Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
 | Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25, EC-32 |
 | Consenso (Raft, PBFT) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26, EC-27 |
-| Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20, EC-33 |
+| Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20, EC-33, EC-34 |
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21, EC-28 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32, EC-33 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32, EC-33, EC-34 |
 | Event sourcing (eventos como fonte da verdade) | Saldo que ninguém explica, pergunta nova sobre o passado, auditoria que o DBA não consegue burlar | EC-29 |
 | Versão esperada no stream (concorrência otimista) | Dois comandos que passam pela mesma regra ao mesmo tempo (Pix duplo) | EC-29 |
 | Versionamento de eventos (aditivo, tipo novo, upcasting) | Evento gravado há anos que o código de hoje ainda precisa ler | EC-29 |
@@ -493,6 +523,13 @@ Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cr
 | Dependências contadas na mesma transação (DAG com epochs) | Disparar a tarefa quando todos os pais terminam, uma vez só, mesmo com pais terminando juntos | EC-33 |
 | Hash estável para espalhar horários (o `H` do Jenkins) | Todo mundo agendado no minuto zero | EC-33 |
 | Fuso por agendamento e regra explícita de horário de verão | Job que roda duas vezes ou nenhuma quando o relógio muda | EC-33 |
+| Replicação em cadeia (a cabeça recebe a escrita, a cauda confirma e responde) | Líder que manda cada escrita a todas as réplicas e vira o gargalo de rede | EC-34 |
+| Consenso só na configuração + dados replicados sem votar | Consenso pago em cada escrita, ou réplicas que decidem sozinhas quem morreu (split brain) | EC-34 |
+| Versões limpas e sujas + consulta de versão (CRAQ) | Ler em qualquer réplica sem perder a linearizabilidade | EC-34 |
+| Epoch de configuração em toda mensagem | Nó tirado do grupo que continua mandando escritas como se estivesse nele | EC-34 |
+| Lease de leitura | Réplica isolada que responde com dado velho sem saber que saiu | EC-20, EC-34 |
+| Esperar só o antecessor (lock sem efeito manada) | Cada liberação acorda todos os que esperam e gera N² pedidos | EC-34 |
+| Marcador de pronto (znode ready) | Leitor que vê uma configuração escrita pela metade | EC-34 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
