@@ -168,4 +168,4 @@ flowchart LR
 - Se o servidor central sempre existe, ainda vale usar CRDT em vez de OT?
 
 ## Fora de escopo
-Formatação (negrito, listas) e documentos estruturados (CRDT de JSON), desfazer e refazer, cursores e presença em tempo real, permissões e compartilhamento (EC-08), criptografia ponta a ponta, histórico de versões navegável, OT entre pares sem servidor e mover trechos grandes de texto.
+Formatação (negrito, listas) e documentos estruturados (CRDT de JSON), desfazer e refazer, cursores e presença em tempo real, permissões e compartilhamento (EC-08; entre pares e sem servidor, no EC-28), pares que mentem (EC-28), criptografia ponta a ponta, histórico de versões navegável, OT entre pares sem servidor e mover trechos grandes de texto.

@@ -209,4 +209,4 @@ flowchart LR
 - Quem deveria decidir trocar um servidor: o detector, uma política ou uma pessoa? Quanto custa cada um quando erra?
 
 ## Fora de escopo
-Reconfiguração no Paxos (só comparar), réplicas não votantes servindo leitura com consistência relaxada (a tese cita o uso; só discutir), grupos espalhados por regiões, compactação incremental por log cleaning ou LSM (tese, seção 5.3; só discutir), descoberta do cluster pelo cliente quando os endereços mudam (tese, capítulo 6), troca de membros em muitos grupos Raft ao mesmo tempo (rebalanceamento de shards, como o Multi-Raft) e consenso bizantino.
+Reconfiguração no Paxos (só comparar), réplicas não votantes servindo leitura com consistência relaxada (a tese cita o uso; só discutir), grupos espalhados por regiões, compactação incremental por log cleaning ou LSM (tese, seção 5.3; só discutir), descoberta do cluster pelo cliente quando os endereços mudam (tese, capítulo 6), troca de membros em muitos grupos Raft ao mesmo tempo (rebalanceamento de shards, como o Multi-Raft) e consenso bizantino (EC-27).

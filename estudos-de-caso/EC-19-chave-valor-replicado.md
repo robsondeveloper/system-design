@@ -204,4 +204,4 @@ flowchart LR
 - Do lado minoritário da partição, o carrinho deveria recusar a adição ou aceitá-la e reconciliar depois?
 
 ## Fora de escopo
-Sloppy quorum e hinted handoff (o Dynamo aceita a escrita em nós fora da lista quando as réplicas caem; só discutir), entrada e saída de nós com transferência de dados (o anel do EC-05 fica fixo aqui), transações entre chaves, compare-and-swap (EC-20), CRDTs além do conjunto de curtidas da Etapa 3 (EC-21), falhas bizantinas (aula 2.2), implementação do NTP (o relógio é simulado) e o segundo bissexto (só discutir: aula 3.1, 00:18:38).
+Sloppy quorum e hinted handoff (o Dynamo aceita a escrita em nós fora da lista quando as réplicas caem; só discutir), entrada e saída de nós com transferência de dados (o anel do EC-05 fica fixo aqui), transações entre chaves, compare-and-swap (EC-20), CRDTs além do conjunto de curtidas da Etapa 3 (EC-21), falhas bizantinas (aula 2.2; EC-27 e EC-28), implementação do NTP (o relógio é simulado) e o segundo bissexto (só discutir: aula 3.1, 00:18:38).

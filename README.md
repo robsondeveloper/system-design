@@ -18,6 +18,14 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - o que a aula de Raft deixa de fora: o nó novo vazio e o nó removido que derruba o líder.
 
     A legenda automática do vídeo do FOSDEM sai em russo. A transcrição veio de uma recópia com os mesmos tempos.
+  - Vídeos 15 a 17 (EC-27 e EC-28): [L6: Byzantine Fault Tolerance](https://www.youtube.com/watch?v=_e4wNoTV3Gw) (~27 min, aula introdutória de um curso de sistemas distribuídos, 2016), [Practical Byzantine Fault Tolerance](https://www.youtube.com/watch?v=Uj638eFIWg8) (~56 min, Barbara Liskov no colóquio de EECS do MIT de 2001) e [Byzantine Fault Tolerance for Peer-to-Peer Collaboration Software](https://www.youtube.com/watch?v=VKHBRU3cKXw) (~46 min, Martin Kleppmann, 2023). O primeiro apresenta o problema dos generais bizantinos. O segundo apresenta o PBFT, replicação que tolera réplicas que mentem. O terceiro trata de colaboração entre pares sem consenso e sem confiança. As contas conferem. Os ECs corrigem cinco pontos:
+    - a escolha do primário no PBFT, que é v mod n, e não o que a palestra diz;
+    - "criptografado", onde o PBFT só autentica com MACs e não dá privacidade;
+    - quem junta 2f + 1 respostas na execução otimista: o cliente, não o primário;
+    - as assinaturas, que o vídeo 15 deixa para outros artigos e que o próprio artigo de 1982 já usa, para qualquer número de traidores;
+    - a sincronia, de que o algoritmo do vídeo 15 depende sem que o vídeo diga.
+
+    A palestra do Kleppmann omite o resultado central do artigo em que se baseia: sem consenso, não há limite para o número de pares mentirosos. Os artigos do PBFT vêm de cópias da Microsoft Research, porque o servidor do MIT que os hospeda recusava conexões.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -134,6 +142,15 @@ O que as trilhas 7 e 8 supunham fixo: o conjunto de nós. Faça o EC-25 primeiro
 | [EC-25](estudos-de-caso/EC-25-membership-por-gossip.md) | Membership por gossip (tipo memberlist, SWIM) | heartbeat de todos para todos, ping e ping indireto, round-robin, disseminação por infecção, suspeita, encarnação, anti-entropia, detecção de restart, saída voluntária, visão fracamente consistente, nó lento (Lifeguard) | Intermediário/avançado | ⬜ |
 | [EC-26](estudos-de-caso/EC-26-raft-com-membros-que-mudam.md) | Grupo Raft que muda de membros (tipo etcd) | configuração no log, troca direta e duas maiorias, um servidor por vez, o bug de 2015 e o no-op, aprendiz e rodadas de alcance, snapshot e InstallSnapshot, transferência de liderança, servidor removido que atrapalha, troca automática, joint consensus | Avançado | ⬜ |
 
+### Trilha 10 — falhas bizantinas (vídeos 15 a 17)
+
+O que todas as trilhas anteriores supunham: um nó com defeito para, em vez de mentir. Os dois ECs respondem por lados opostos. O EC-27 mantém uma ordem única com consenso, que exige membros conhecidos e menos de um terço deles mentindo. O EC-28 dispensa o consenso e aceita qualquer número de mentirosos, mas só para operações que comutam sem quebrar invariantes. Faça na ordem: o EC-28 usa o diretório do EC-27 como PKI e, na Etapa 5, como serviço de consenso. Pressupõem o EC-20 (Raft e verificadores) e o EC-21 (CRDTs e entrega causal). O EC-26 ajuda na Etapa 5 do EC-27.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-27](estudos-de-caso/EC-27-diretorio-de-chaves-bizantino.md) | Diretório de chaves que tolera réplicas que mentem (tipo PBFT) | traidor e equivocação, generais bizantinos, 3f + 1, OM(m) e SM(m), primário e visão, pre-prepare, prepare e commit, certificado de quórum, votação do cliente, MAC vs assinatura, checkpoint e watermarks, troca de visão, transferência de estado, recuperação proativa, janela de vulnerabilidade | Avançado | ⬜ |
+| [EC-28](estudos-de-caso/EC-28-colaboracao-entre-pares-sem-confianca.md) | Documento entre pares que não confiam uns nos outros (tipo Automerge) | consistência eventual bizantina, equivocação, operação assinada, grafo de hashes, reconciliação, filtro de Bloom, eclipse e Sybil, lista de acesso sem servidor, remoção mútua, senioridade, I-confluência, consenso só para o que não comuta | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
@@ -142,13 +159,10 @@ O vídeo 3 só cita:
 O vídeo 7 só cita:
 - **Event sourcing:** guardar cada mudança como evento e refazer o estado relendo-os (01:56:53). O vídeo só o define e o separa de CQRS.
 
-O vídeo 8 só cita:
-- **Tolerância a falhas bizantinas:** 3f + 1 nós para tolerar f nós maliciosos, e assinaturas digitais (aula 2.2, 00:05:01 e 00:06:02). O consenso bizantino só é mencionado, como coisa de blockchains (aula 6.1, 00:09:40).
-
 Os vídeos 10 e 11 só citam:
 - **OLAP em tempo real e séries temporais:** Druid, Pinot e ClickHouse fazem a pré-agregação dentro do banco, com views materializadas; TimescaleDB, com agregados contínuos (vídeo 11, 01:25:08 – 01:30:02). O EC-24 só os discute.
 
-Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), e o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26).
+Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), e as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28).
 
 ---
 
@@ -258,6 +272,17 @@ Os membros mudam: máquinas morrem, o cluster cresce, um deploy troca tudo. Perg
 - **Trocar a máquina ou sobreviver a uma queda de energia?** São falhas diferentes. A primeira pede um jeito de pôr em dia um nó vazio; a segunda, que o estado esteja no disco (vídeo 14, 00:33:46 – 00:35:23).
 - **O algoritmo funciona só com a maioria mínima de pé?** Ele nunca tem a informação completa: pode haver algo importante nos nós que estão fora (vídeo 13, 00:57:52).
 
+### Quem pode mentir (vídeos 15 a 17)
+
+Todo desenho distribuído decide, mesmo sem dizer, em quem confia. Perguntas para revisar um desenho:
+- **Parar ou mentir?** O modelo de falha decide o número de réplicas: 2f + 1 contra paradas, 3f + 1 contra mentiras (vídeo 16, 00:06:24 e 00:12:46). Bugs e ataques raramente param a máquina. Fazem-na responder errado (00:11:02).
+- **Onde está a confiança?** Um gateway que junta respostas, um servidor de sincronização, um servidor de chaves: cada ponto de confiança é o alvo do atacante. Quem não pode confiar em ninguém vota, como o cliente do PBFT (vídeo 16, 00:17:21), ou confere tudo, como o par do vídeo 17 (00:01:54).
+- **Precisa de ordem total?** Gasto duplo e nome único precisam (vídeo 17, 00:07:28), e o consenso bizantino exige membros conhecidos e menos de um terço deles mentindo. Juntar edições não precisa, e aí o número de mentirosos não tem limite.
+- **O resumo prova alguma coisa?** Um vetor de versão resume o que um honesto tem. Um hash do conteúdo resume o que existe, e isso vale mesmo com quem mente (vídeo 17, 00:13:38 e 00:16:20).
+- **f em quanto tempo?** Num sistema que dura anos, mais de f réplicas vão falhar. A saída é recuperar periodicamente até quem parece bem (vídeo 16, 00:41:07).
+- **As falhas são independentes?** Quatro cópias do mesmo binário caem juntas com o mesmo bug. Replicar não substitui diversificar (vídeo 16, 00:50:14).
+- **Vale o custo?** Antes de construir, pense de novo; se ainda precisar, use uma implementação pronta (vídeo 15, 00:25:28).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -271,7 +296,7 @@ Os membros mudam: máquinas morrem, o cluster cresce, um deploy troca tudo. Perg
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18 |
@@ -307,18 +332,24 @@ Os membros mudam: máquinas morrem, o cluster cresce, um deploy troca tudo. Perg
 | Relógio lógico (Lamport) | Ordenar eventos sem confiar no relógio de parede, cujo skew pode passar do intervalo entre eles | EC-19, EC-21 |
 | Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
 | Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25 |
-| Consenso (Raft) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26 |
+| Consenso (Raft, PBFT) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26, EC-27 |
 | Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20 |
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
-| CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21 |
+| CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21, EC-28 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
 | Configuração no log (um servidor por vez ou joint consensus) | Trocar quem vota sem criar duas maiorias independentes | EC-26 |
 | Membro aprendiz até alcançar | Nó novo e vazio que travaria o quórum | EC-26 |
-| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26 |
+| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26, EC-27 |
+| Certificado de quórum (2f + 1 de 3f + 1) | Decidir com até f réplicas mentindo: dois quóruns sempre têm uma réplica correta em comum | EC-27 |
+| Votação do cliente (f + 1 respostas iguais) | Réplica que responde errado; um gateway que votasse pelo cliente seria outro ponto de confiança | EC-27 |
+| Recuperação proativa (reiniciar quem parece bem, com chaves novas) | Mais de f falhas ao longo da vida, em réplicas que não dá para saber se estão comprometidas | EC-27 |
+| Operação assinada + id pelo hash do conteúdo (grafo de hashes) | Par que forja a autoria ou dá o mesmo nome a duas coisas diferentes (equivocação) | EC-28 |
+| Reconciliação por filtro de Bloom | Sincronizar dois conjuntos grandes mandando só a diferença, em uma ida e volta | EC-28 |
+| Consenso só para o que não comuta (I-confluência) | Pagar coordenação apenas nas operações que quebram um invariante quando concorrentes | EC-28 |
 | Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24 |
 | Grupo de consumidores (cada partição com um dono) | Escalar o consumo sem processar o mesmo evento duas vezes | EC-12, EC-22 |
 | Chave salgada ou agregação em dois níveis | Uma chave com tráfego demais para uma partição só | EC-22, EC-23 |
