@@ -35,6 +35,14 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - "o log de transações do banco já é event sourcing" (vídeo 18): o banco recicla o log depois do checkpoint.
 
     O vídeo 21 resolve o Pix duplo sem a versão esperada, que só aparece no documento de 2010. E o documento omite que uma coluna autoincremental não segue a ordem de commit, o que faz uma projeção pular eventos.
+  - Vídeo 22 (EC-30): [Zanzibar: Google's Consistent, Global Authorization System](https://www.youtube.com/watch?v=mstZT431AeQ) (~21 min, Ramón Cáceres no USENIX ATC '19). A palestra resume o artigo de mesmo nome, e o EC se apoia nos dois. As contas conferem. O EC corrige um ponto: a palestra diz que todo pedido interno é duplicado e que vale a primeira resposta. O artigo só duplica as leituras ao banco e ao índice, e só depois que a primeira demora. Entre os servidores do Zanzibar não duplica nada, porque copiar as checagens caras pioraria a latência.
+
+    A palestra também omite:
+    - o primeiro exemplo do "novo inimigo", resolvido pelo snapshot único e não pelo token;
+    - as regras de reescrita, que dão a flexibilidade do modelo;
+    - a dependência do protocolo em relação ao app, que precisa guardar e mandar o token.
+
+    O artigo, por sua vez, não diz como trata grupos em ciclo.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -168,6 +176,14 @@ Até aqui, o banco guardava o estado, e os eventos eram mensagens entre serviço
 |----|---------|----------------------|-------------|--------|
 | [EC-29](estudos-de-caso/EC-29-conta-com-event-sourcing.md) | Conta digital com event sourcing (tipo EventStoreDB) | fato vs estado, stream por conta, left fold, versão esperada, estorno total, conta quente, posição global, assinatura catch-up, buraco na sequência, projeção e reconstrução, ler o que escreveu pela posição, auditoria e superusuário, snapshot ao lado, imagem em memória, versionamento de eventos, correção retroativa, replay sem efeitos externos, migração de CRUD | Intermediário/avançado | ⬜ |
 
+### Trilha 12 — autorização como serviço (vídeo 22)
+
+O EC-08 decide as permissões dentro do app. Aqui elas saem do app para um serviço que vários apps usam, com grupos compartilhados, herança e consistência entre a mudança de ACL e o conteúdo novo. Pressupõe o EC-08 (autorização no app), o EC-10 (réplicas e read-your-writes) e o EC-13 (cache e stampede). O EC-29 ajuda na Etapa 5, e o EC-05 e o EC-17, na Etapa 4.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-30](estudos-de-caso/EC-30-autorizacao-global.md) | Serviço de autorização para vários apps (tipo Zanzibar) | tupla de relação, namespace, userset, regras de reescrita, checagem como expressão booleana, grupos aninhados e em ciclo, falhar fechado, novo inimigo, snapshot único, tuplas versionadas, token de consistência (zookie), tempo seguro e heartbeat, safe e recent, cache com timestamp, tabela de travas, objeto quente, duplicação com atraso, isolamento por cliente, índice de grupos, watch, busca com ACL | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
@@ -176,7 +192,7 @@ O vídeo 3 só cita:
 Os vídeos 10 e 11 só citam:
 - **OLAP em tempo real e séries temporais:** Druid, Pinot e ClickHouse fazem a pré-agregação dentro do banco, com views materializadas; TimescaleDB, com agregados contínuos (vídeo 11, 01:25:08 – 01:30:02). O EC-24 só os discute.
 
-Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28), e o event sourcing, que o vídeo 7 só definia (EC-29).
+Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28), o event sourcing, que o vídeo 7 só definia (EC-29), e a autorização como serviço, que o EC-08 deixava de fora (EC-30).
 
 ---
 
@@ -308,13 +324,22 @@ Perguntas para decidir se um pedaço do sistema guarda eventos:
 - **Precisa de snapshot?** Só depois de medir a carga (vídeo 18, 00:27:19).
 - **Precisa no sistema todo?** Não. Uma ou duas áreas costumam bastar (vídeo 19, 00:27:33).
 
+### Quem pode ver (vídeo 22)
+
+Perguntas para revisar a autorização de um desenho:
+- **O que acontece quando o autorizador não responde?** O app nega. A indisponibilidade dele vira indisponibilidade de tudo (00:04:07).
+- **A checagem pode usar uma ACL velha?** Para a maior parte do tráfego, sim. Para o conteúdo criado depois de uma remoção, não: é o novo inimigo (00:07:25). Quem sabe o quão nova a resposta precisa ser é o app, que guarda o token com o conteúdo.
+- **Todas as leituras de uma checagem veem o mesmo instante?** Se não, a checagem junta um "antes" com um "depois" que nunca existiram juntos (artigo, seção 2.2).
+- **Onde mora a regra?** Relações entre objetos e usuários vão para o serviço; regras de contexto, como horário e rede, ficam no app.
+- **Quantas checagens uma tela faz?** Uma busca com 100 resultados vive na cauda da checagem, não na mediana (00:03:36).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
 |--------|----------------------|--------------|
 | Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04, EC-11, EC-13 |
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
-| Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24 |
+| Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
 | Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
@@ -336,18 +361,18 @@ Perguntas para decidir se um pedaço do sistema guarda eventos:
 | Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
 | Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17 |
 | Circuit breaker | Dependência fora do ar por minutos: parar de chamar e falhar rápido | EC-03, EC-17 |
-| Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17 |
+| Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17, EC-30 |
 | Correlation ID + um sinal por padrão | Seguir um pedido entre serviços e saber que cada proteção funciona | EC-17 |
 | App sem estado (estado no Redis/banco) | Escalar horizontalmente sem perder sessão ou carrinho | EC-05, EC-07, EC-08, EC-10, EC-12, EC-13 |
 | Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12, EC-13 |
 | CDN | Conteúdo pesado e popular servido perto do usuário | EC-10 |
 | Índice a partir da consulta lenta | Leitura que varre a tabela inteira; cada índice a mais custa escrita | EC-10, EC-13 |
-| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13, EC-29 |
+| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13, EC-29, EC-30 |
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
 | Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24 |
-| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19 |
+| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19, EC-30 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
 | Núcleo isolado (portas e adaptadores) | Regra de negócio presa ao banco e ao framework: lenta de testar e cara de trocar | EC-16 |
@@ -367,6 +392,10 @@ Perguntas para decidir se um pedaço do sistema guarda eventos:
 | Versão esperada no stream (concorrência otimista) | Dois comandos que passam pela mesma regra ao mesmo tempo (Pix duplo) | EC-29 |
 | Versionamento de eventos (aditivo, tipo novo, upcasting) | Evento gravado há anos que o código de hoje ainda precisa ler | EC-29 |
 | Modelo paralelo (replay com outra regra) | Correção retroativa e "e se?" sem reescrever o passado | EC-29 |
+| Token de consistência ("pelo menos tão novo quanto") | Réplica que responde com dado anterior a uma mudança que o cliente já viu (o novo inimigo) | EC-30 |
+| Snapshot único por consulta (timestamp na chave do cache) | Resposta que junta leituras de instantes diferentes | EC-30 |
+| Duplicação com atraso (hedging) | Uma réplica lenta de vez em quando define a cauda de quem faz muitas chamadas | EC-30 |
+| Índice desnormalizado só onde dói (fecho transitivo de grupos) | Grupos fundos ou largos demais para seguir ponteiros a cada checagem | EC-30 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
@@ -379,7 +408,7 @@ Perguntas para decidir se um pedaço do sistema guarda eventos:
 | Operação assinada + id pelo hash do conteúdo (grafo de hashes) | Par que forja a autoria ou dá o mesmo nome a duas coisas diferentes (equivocação) | EC-28 |
 | Reconciliação por filtro de Bloom | Sincronizar dois conjuntos grandes mandando só a diferença, em uma ida e volta | EC-28 |
 | Consenso só para o que não comuta (I-confluência) | Pagar coordenação apenas nas operações que quebram um invariante quando concorrentes | EC-28 |
-| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24, EC-29 |
+| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24, EC-29, EC-30 |
 | Grupo de consumidores (cada partição com um dono) | Escalar o consumo sem processar o mesmo evento duas vezes | EC-12, EC-22 |
 | Chave salgada ou agregação em dois níveis | Uma chave com tráfego demais para uma partição só | EC-22, EC-23 |
 | Pré-agregação (lote ou janela) | Consulta que soma milhões de eventos a cada leitura | EC-23, EC-24 |

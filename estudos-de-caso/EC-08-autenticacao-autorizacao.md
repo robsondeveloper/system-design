@@ -152,4 +152,4 @@ flowchart LR
 - ACL por documento escala para milhões de usuários e documentos? O que o vídeo diz sobre isso (~01:52:03) e como o Google Drive resolve?
 
 ## Fora de escopo
-Digest auth (o vídeo a considera ultrapassada, ~01:30:02), SAML (só discutir no `NOTES.md`), MFA, recuperação de senha, cadastro aberto, federação entre empresas, autorização como serviço separado (ex.: Zanzibar).
+Digest auth (o vídeo a considera ultrapassada, ~01:30:02), SAML (só discutir no `NOTES.md`), MFA, recuperação de senha, cadastro aberto, federação entre empresas, autorização como serviço separado (EC-30).
