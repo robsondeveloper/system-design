@@ -92,7 +92,7 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - a demora do DNS;
     - a folga de capacidade;
     - como saber que é seguro voltar.
-- **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
+- **Stack:** Java 25 e Spring Boot 4.2 (Maven) no backend; Angular 22 só nos ECs com navegador no desenho (EC-06, EC-07, EC-08, EC-09, EC-12, EC-14 e EC-21); JUnit 5 com Testcontainers, Playwright e k6 nos testes. As regras de uso, as pastas e o esquema de portas estão no `CLAUDE.md`.
 - **Infra local:** Docker + docker-compose
 
 ---
@@ -113,6 +113,8 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
 ├── README.md            este arquivo: índice, status e fundamentos
 ├── estudos-de-caso/     um arquivo de requisitos por EC + _template.md
 └── implementations/     código, um diretório por EC e uma subpasta por etapa
+    └── EC-XX-<slug>/
+        └── etapa-N/     docker-compose.yml, NOTES.md, backend/, frontend/ (só ECs com navegador), load/
 ```
 
 ---
