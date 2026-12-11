@@ -151,7 +151,7 @@ flowchart LR
 - O vídeo trata o áudio como imutável. O que isso compra para a CDN? E se fosse permitido sobrescrever o arquivo na mesma chave?
 - Uma URL assinada protege o quê? Quem tem a URL pode compartilhá-la até ela vencer. Como escolher o TTL?
 - No upload, storage primeiro e banco depois, ou o contrário? O que sobra em cada tipo de falha, e quem limpa?
-- O upload passa pela API. Com 1 GB por arquivo (um podcast em vídeo, por exemplo), o que muda? (O EC-12 faz o upload direto com URL pré-assinada.)
+- O upload passa pela API. Com 1 GB por arquivo (um podcast em vídeo, por exemplo), o que muda? (O EC-12 faz o upload direto com URL pré-assinada, e o EC-32, em partes e retomável.)
 - O vídeo usa `limit/offset` na busca e nas curtidas. Onde isso quebra? (Veja o EC-06.)
 - `playlist_items` guarda `position`. Quanto custa inserir uma música na posição 5 de uma playlist com 10 mil itens? Existe modelo melhor?
 - "Em alta" calculado a cada requisição sobre `plays` aguenta quanto tempo? O cache de 60 s no edge resolve ou só esconde?

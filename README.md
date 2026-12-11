@@ -51,6 +51,14 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - o robots.txt padronizado não define ritmo, e "1 requisição por segundo" não é padrão de nada.
 
     O vídeo cita o agendador e o deixa de fora: é a fronteira do Mercator, com uma fila por host. Também omite os erros do robots.txt, a normalização de URL, a corrida no "já existe?", as quase-duplicatas e o DNS bloqueante. A versão escrita do Hello Interview já corrige o SQS e usa 8 máquinas de 200 Gbps.
+  - Vídeo 24 (EC-32): [Design Dropbox or Google Drive](https://www.youtube.com/watch?v=_UZ1ngy-kOI) (~58 min, Hello Interview, 2024). Upload, download e sync de uma pasta entre dispositivos, com arquivos de até 50 GB. O EC confere o vídeo na documentação da AWS (S3, API Gateway e DynamoDB) e do Dropbox (API, central de ajuda e os posts sobre o Nucleus, o motor de sync reescrito), no LBFS (Muthitacharoen et al., 2001) e nos slides do "Inside Dropbox" (Drago et al., 2012). Corrige cinco pontos:
+    - partes fixas de 5 MB não cabem nas 10.000 partes do S3 para 50 GiB: a parte cresce com o arquivo;
+    - o multipart do S3 e os blocos com o hash como nome são desenhos diferentes, e só o segundo dá delta sync e deduplicação;
+    - a lista de 10.000 chunks não cabe nos 400 KB de um item do DynamoDB;
+    - o long polling serve justamente quando não se sabe quando a mudança vem, e é o que a API do Dropbox usa;
+    - um cursor guardado na pasta não serve para dois dispositivos: ele é por dispositivo e fica com o cliente.
+
+    A notificação por parte do multipart, que o vídeo diz não existir, passou a existir em 2026. O vídeo também omite os conflitos entre edições offline, o último estado sincronizado (as três árvores do Nucleus), o arquivo apagado e o commit atrasado que o polling por `updated_at` perde, o corte pelo conteúdo, mover e renomear, os arquivos pequenos e o teste aleatório. A versão escrita do Hello Interview usa WebSocket ou SSE e escolhe last write wins nos conflitos.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -199,6 +207,14 @@ Até aqui, os sistemas recebiam tráfego. O crawler gera tráfego para servidore
 | ID | Sistema | Conceitos principais | Dificuldade | Status |
 |----|---------|----------------------|-------------|--------|
 | [EC-31](estudos-de-caso/EC-31-web-crawler.md) | Web crawler para coletar texto (tipo Common Crawl) | fronteira, pipeline em estágios, ponteiro na fila, visibility timeout e backoff no consumidor, DLQ, reprocessar sem baixar, robots.txt (RFC 9309), politeness fraca e forte, fila por host com heap (Mercator), host gigante, normalização de URL, insert condicional, hash exato e simhash, filtro de Bloom, armadilhas, DNS bloqueante e cache, hosts divididos entre nós | Intermediário/avançado | ⬜ |
+
+### Trilha 14 — a mesma pasta em vários dispositivos (vídeo 24)
+
+O EC-21 sincroniza um documento olhando dentro dele. Aqui o arquivo é grande e opaco, os dispositivos ficam offline e a rede cai no meio do upload. Pressupõe o EC-10 (object storage e URL assinada) e o EC-29 (log com posição e buraco na sequência). O EC-19 ajuda nas Etapas 4 e 6, e o EC-21, na Etapa 5.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-32](estudos-de-caso/EC-32-sincronizacao-de-arquivos.md) | Sincronização de arquivos entre dispositivos (tipo Dropbox) | URL pré-assinada, multipart e upload retomável, tamanho da parte contra limite de partes, trust but verify, notificação do storage, blocos endereçados pelo conteúdo, delta sync e deduplicação, chunking pelo conteúdo (Rabin), agrupar arquivos pequenos, coleta de órfãos, log com cursor por dispositivo, buraco na sequência, tombstone, long polling com jitter, revisão e cópia em conflito, três árvores, id estável, reconciliação, teste aleatório determinístico | Intermediário/avançado | ⬜ |
 
 ### Próximos candidatos
 
@@ -359,6 +375,16 @@ Perguntas para revisar um desenho que chama servidores de terceiros, como um cra
 - **O que é "o mesmo"?** URL normalizada, mesmo texto, quase o mesmo texto: cada definição pega duplicatas diferentes e custa memória diferente.
 - **O estado pode morar com o dono da chave?** Se cada host tem um dono só, a fila, o ritmo e os caches dele dispensam coordenação (Mercator, seção 3).
 
+### Cópias em vários dispositivos (vídeo 24)
+
+Perguntas para revisar um desenho que mantém cópias em vários dispositivos, como um sync de arquivos, um app offline ou um cliente de e-mail:
+- **Por onde passam os bytes?** Metadados pelo serviço, bytes direto ao storage. Um limite de corpo no gateway, como os 10 MB do API Gateway (00:30:29), já decide isso.
+- **E se a rede cair no meio?** Um upload de uma hora que recomeça do zero raramente termina. Corte em partes e confira se o tamanho da parte cabe no limite de partes.
+- **Quem diz que deu certo?** Se é o cliente, confira na fonte (trust but verify, 00:39:23), ou faça o nome do bloco ser o hash do conteúdo.
+- **Qual é a posição de leitura?** Um timestamp perde o que foi apagado e o que fez commit atrasado. Use uma posição atribuída no commit, uma por leitor.
+- **Como o leitor sabe que há novidade?** Polling custa requisições vazias; long polling e WebSocket custam conexões abertas. Escolha pelo atraso que o produto aceita e espalhe os retornos com jitter.
+- **Quem mudou: eu ou o outro?** Sem guardar o último estado em comum, apagar e criar parecem iguais. Com ele, a edição concorrente vira conflito explícito, e nada se perde.
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -367,12 +393,12 @@ Perguntas para revisar um desenho que chama servidores de terceiros, como um cra
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02, EC-31 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31, EC-32 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18, EC-31 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31, EC-32 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18, EC-31 |
@@ -390,7 +416,7 @@ Perguntas para revisar um desenho que chama servidores de terceiros, como um cra
 | Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17, EC-30 |
 | Correlation ID + um sinal por padrão | Seguir um pedido entre serviços e saber que cada proteção funciona | EC-17 |
 | App sem estado (estado no Redis/banco) | Escalar horizontalmente sem perder sessão ou carrinho | EC-05, EC-07, EC-08, EC-10, EC-12, EC-13 |
-| Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12, EC-13 |
+| Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12, EC-13, EC-32 |
 | CDN | Conteúdo pesado e popular servido perto do usuário | EC-10 |
 | Índice a partir da consulta lenta | Leitura que varre a tabela inteira; cada índice a mais custa escrita | EC-10, EC-13 |
 | Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13, EC-29, EC-30 |
@@ -399,7 +425,7 @@ Perguntas para revisar um desenho que chama servidores de terceiros, como um cra
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
 | Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24, EC-31 |
 | Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19, EC-30, EC-31 |
-| Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
+| Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13, EC-32 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
 | Núcleo isolado (portas e adaptadores) | Regra de negócio presa ao banco e ao framework: lenta de testar e cara de trocar | EC-16 |
 | Monólito modular, extração por motivo medido | Dividir só o que tem razão; a rede passa a cobrar latência, falha parcial e duplicata | EC-13, EC-15, EC-16 |
@@ -407,13 +433,13 @@ Perguntas para revisar um desenho que chama servidores de terceiros, como um cra
 | Quórum (r + w > n) + read repair + anti-entropia | Ler a escrita mais recente com réplicas fora, e réplicas que convergem sozinhas | EC-19 |
 | Relógio lógico (Lamport) | Ordenar eventos sem confiar no relógio de parede, cujo skew pode passar do intervalo entre eles | EC-19, EC-21 |
 | Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
-| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25 |
+| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25, EC-32 |
 | Consenso (Raft, PBFT) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26, EC-27 |
 | Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20 |
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21, EC-28 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32 |
 | Event sourcing (eventos como fonte da verdade) | Saldo que ninguém explica, pergunta nova sobre o passado, auditoria que o DBA não consegue burlar | EC-29 |
 | Versão esperada no stream (concorrência otimista) | Dois comandos que passam pela mesma regra ao mesmo tempo (Pix duplo) | EC-29 |
 | Versionamento de eventos (aditivo, tipo novo, upcasting) | Evento gravado há anos que o código de hoje ainda precisa ler | EC-29 |
@@ -426,19 +452,27 @@ Perguntas para revisar um desenho que chama servidores de terceiros, como um cra
 | Ponteiro na fila (claim check) | Mensagem grande demais para a fila: o conteúdo vai para o object storage, e a fila leva a chave | EC-31 |
 | Fila por destino com horário mínimo (fronteira do Mercator) | Limitar o ritmo por destino sem devolver mensagens à fila sem parar | EC-31 |
 | Simhash (fingerprint de semelhança) | Achar quase-cópias, que um hash exato não vê, comparando poucos bits | EC-31 |
+| Upload em partes retomável (multipart) | Arquivo grande que não passa pelo gateway e recomeça do zero a cada queda | EC-32 |
+| Trust but verify (o servidor confere na fonte o que o cliente diz) | Cliente que diz ter enviado o que não enviou | EC-32 |
+| Blocos endereçados pelo conteúdo (nome = hash), cortados pelo conteúdo | Reenviar o arquivo inteiro por uma mudança pequena e guardar duas vezes o mesmo conteúdo | EC-32 |
+| Long polling com jitter e backoff | Avisar de uma novidade sem polling vazio e sem todos voltarem no mesmo segundo | EC-32 |
+| Revisão esperada + cópia em conflito | Duas edições do mesmo arquivo: last write wins descarta uma sem avisar | EC-32 |
+| Último estado sincronizado (base do merge, três árvores) | Não saber se a mudança foi local ou remota e confundir apagar com criar | EC-32 |
+| Id estável em vez de caminho | Renomear vira apagar e criar, e mover uma pasta vira uma operação por arquivo | EC-32 |
+| Teste aleatório determinístico (semente + simulação) | Bug de concorrência que só aparece numa ordem rara de eventos, e que não se reproduz | EC-32 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
 | Configuração no log (um servidor por vez ou joint consensus) | Trocar quem vota sem criar duas maiorias independentes | EC-26 |
 | Membro aprendiz até alcançar | Nó novo e vazio que travaria o quórum | EC-26 |
-| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26, EC-27, EC-29 |
+| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26, EC-27, EC-29, EC-32 |
 | Certificado de quórum (2f + 1 de 3f + 1) | Decidir com até f réplicas mentindo: dois quóruns sempre têm uma réplica correta em comum | EC-27 |
 | Votação do cliente (f + 1 respostas iguais) | Réplica que responde errado; um gateway que votasse pelo cliente seria outro ponto de confiança | EC-27 |
 | Recuperação proativa (reiniciar quem parece bem, com chaves novas) | Mais de f falhas ao longo da vida, em réplicas que não dá para saber se estão comprometidas | EC-27 |
 | Operação assinada + id pelo hash do conteúdo (grafo de hashes) | Par que forja a autoria ou dá o mesmo nome a duas coisas diferentes (equivocação) | EC-28 |
 | Reconciliação por filtro de Bloom | Sincronizar dois conjuntos grandes mandando só a diferença, em uma ida e volta | EC-28 |
 | Consenso só para o que não comuta (I-confluência) | Pagar coordenação apenas nas operações que quebram um invariante quando concorrentes | EC-28 |
-| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24, EC-29, EC-30 |
+| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24, EC-29, EC-30, EC-32 |
 | Grupo de consumidores (cada partição com um dono) | Escalar o consumo sem processar o mesmo evento duas vezes | EC-12, EC-22 |
 | Chave salgada ou agregação em dois níveis | Uma chave com tráfego demais para uma partição só | EC-22, EC-23 |
 | Pré-agregação (lote ou janela) | Consulta que soma milhões de eventos a cada leitura | EC-23, EC-24 |
