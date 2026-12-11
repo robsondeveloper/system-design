@@ -26,6 +26,15 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - a sincronia, de que o algoritmo do vídeo 15 depende sem que o vídeo diga.
 
     A palestra do Kleppmann omite o resultado central do artigo em que se baseia: sem consenso, não há limite para o número de pares mentirosos. Os artigos do PBFT vêm de cópias da Microsoft Research, porque o servidor do MIT que os hospeda recusava conexões.
+  - Vídeos 18 a 21 (EC-29): [Event Sourcing](https://www.youtube.com/watch?v=8JKjvY4etTY) (~54 min, Greg Young no GOTO Aarhus 2014), [Event Sourcing](https://www.youtube.com/watch?v=ck7t592bvBg) (~28 min, Martin Fowler no YOW! 2016), [Event Sourcing: the bad parts](https://www.youtube.com/watch?v=K4bj31fJGFk) (~42 min, Greg Young no CodeCrafts 2022) e [Event Sourcing: aprenda a construir sistemas que vão além do CRUD](https://www.youtube.com/watch?v=jzMghF8n26E) (~35 min, Renato Augusto, 2026, em português). Os quatro tratam da mesma ideia: guardar os eventos como fonte da verdade e derivar o estado deles. O EC confere as palestras no CQRS Documents (2010) e no livro de versionamento do Greg Young, nos artigos do Fowler sobre event sourcing e sobre a LMAX e na proposta de append condicional do Kafka. Corrige seis pontos:
+    - o vídeo 21 diz que um banco relacional exigiria uma tabela por tipo de operação e que é preciso o EventStoreDB ou o Kafka. Uma tabela com o tipo e o conteúdo do evento basta;
+    - o Kafka como event store: ele não grava condicionado à versão de um stream, e a proposta para isso está em discussão desde 2015;
+    - o snapshot "configurado no banco, dentro do event store": é a aplicação que o grava, numa tabela à parte e com a versão, e ele é opcional;
+    - o replay que "corrige o passado": o passado não muda, e a correção entra como eventos novos;
+    - "o único modelo que não perde informação" (vídeo 18): não perde o que entrou no evento;
+    - "o log de transações do banco já é event sourcing" (vídeo 18): o banco recicla o log depois do checkpoint.
+
+    O vídeo 21 resolve o Pix duplo sem a versão esperada, que só aparece no documento de 2010. E o documento omite que uma coluna autoincremental não segue a ordem de commit, o que faz uma projeção pular eventos.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -151,18 +160,23 @@ O que todas as trilhas anteriores supunham: um nó com defeito para, em vez de m
 | [EC-27](estudos-de-caso/EC-27-diretorio-de-chaves-bizantino.md) | Diretório de chaves que tolera réplicas que mentem (tipo PBFT) | traidor e equivocação, generais bizantinos, 3f + 1, OM(m) e SM(m), primário e visão, pre-prepare, prepare e commit, certificado de quórum, votação do cliente, MAC vs assinatura, checkpoint e watermarks, troca de visão, transferência de estado, recuperação proativa, janela de vulnerabilidade | Avançado | ⬜ |
 | [EC-28](estudos-de-caso/EC-28-colaboracao-entre-pares-sem-confianca.md) | Documento entre pares que não confiam uns nos outros (tipo Automerge) | consistência eventual bizantina, equivocação, operação assinada, grafo de hashes, reconciliação, filtro de Bloom, eclipse e Sybil, lista de acesso sem servidor, remoção mútua, senioridade, I-confluência, consenso só para o que não comuta | Avançado | ⬜ |
 
+### Trilha 11 — eventos como fonte da verdade (vídeos 18 a 21)
+
+Até aqui, o banco guardava o estado, e os eventos eram mensagens entre serviços. Agora os eventos são o que se guarda, e o estado é derivado deles. Pressupõe o EC-18 (CQRS, projeção e outbox) e o EC-11 (update condicional). O EC-22 (log com a posição no consumidor) e o EC-10 (read-your-writes) ajudam na Etapa 3.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-29](estudos-de-caso/EC-29-conta-com-event-sourcing.md) | Conta digital com event sourcing (tipo EventStoreDB) | fato vs estado, stream por conta, left fold, versão esperada, estorno total, conta quente, posição global, assinatura catch-up, buraco na sequência, projeção e reconstrução, ler o que escreveu pela posição, auditoria e superusuário, snapshot ao lado, imagem em memória, versionamento de eventos, correção retroativa, replay sem efeitos externos, migração de CRUD | Intermediário/avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
 - **Multirregião:** roteamento por latência, cache e busca por região com um primário único para escrita (hotel, 01:51:27), e uma pilha completa por região (mensageiro, 03:04:29).
 
-O vídeo 7 só cita:
-- **Event sourcing:** guardar cada mudança como evento e refazer o estado relendo-os (01:56:53). O vídeo só o define e o separa de CQRS.
-
 Os vídeos 10 e 11 só citam:
 - **OLAP em tempo real e séries temporais:** Druid, Pinot e ClickHouse fazem a pré-agregação dentro do banco, com views materializadas; TimescaleDB, com agregados contínuos (vídeo 11, 01:25:08 – 01:30:02). O EC-24 só os discute.
 
-Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), e as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28).
+Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28), e o event sourcing, que o vídeo 7 só definia (EC-29).
 
 ---
 
@@ -283,6 +297,17 @@ Todo desenho distribuído decide, mesmo sem dizer, em quem confia. Perguntas par
 - **As falhas são independentes?** Quatro cópias do mesmo binário caem juntas com o mesmo bug. Replicar não substitui diversificar (vídeo 16, 00:50:14).
 - **Vale o custo?** Antes de construir, pense de novo; se ainda precisar, use uma implementação pronta (vídeo 15, 00:25:28).
 
+### Guardar o fato ou o estado (vídeos 18 a 21)
+
+Perguntas para decidir se um pedaço do sistema guarda eventos:
+- **Que pergunta o negócio fará daqui a três anos?** Ninguém sabe (vídeo 18, 00:07:58). Se dois caminhos diferentes levam ao mesmo estado, o que os distingue se perde (00:11:30).
+- **Onde está a fonte da verdade?** Em um lugar só. O estado mais uma tabela de histórico gravados juntos são duas fontes, e um dia divergem.
+- **Contra o que a regra é validada?** Contra o stream, com a versão esperada. Nunca contra um modelo de leitura que pode estar atrasado (vídeo 21, 00:25:01).
+- **O replay repete algum efeito?** Notificações, cobranças e consultas externas não podem acontecer de novo. O que veio de fora vai no evento (vídeo 19, 00:25:20).
+- **Precisa ser assíncrono?** Não. A projeção pode ser atualizada na mesma transação (vídeo 19, 00:22:56).
+- **Precisa de snapshot?** Só depois de medir a carga (vídeo 18, 00:27:19).
+- **Precisa no sistema todo?** Não. Uma ou duas áreas costumam bastar (vídeo 19, 00:27:33).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -291,18 +316,18 @@ Todo desenho distribuído decide, mesmo sem dizer, em quem confia. Perguntas par
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18 |
 | CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11, EC-18 |
 | Saga + compensação | Uma ação de negócio em vários bancos, sem transação distribuída | EC-11, EC-14, EC-18 |
-| CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18 |
+| CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18, EC-29 |
 | Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14, EC-16 |
 | Chamada síncrona vs evento | Cadeia de chamadas: o cliente espera a soma, e qualquer falha derruba o pedido | EC-03, EC-16 |
 | Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13, EC-25 |
@@ -317,7 +342,7 @@ Todo desenho distribuído decide, mesmo sem dizer, em quem confia. Perguntas par
 | Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12, EC-13 |
 | CDN | Conteúdo pesado e popular servido perto do usuário | EC-10 |
 | Índice a partir da consulta lenta | Leitura que varre a tabela inteira; cada índice a mais custa escrita | EC-10, EC-13 |
-| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13 |
+| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13, EC-29 |
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
@@ -337,20 +362,24 @@ Todo desenho distribuído decide, mesmo sem dizer, em quem confia. Perguntas par
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21, EC-28 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29 |
+| Event sourcing (eventos como fonte da verdade) | Saldo que ninguém explica, pergunta nova sobre o passado, auditoria que o DBA não consegue burlar | EC-29 |
+| Versão esperada no stream (concorrência otimista) | Dois comandos que passam pela mesma regra ao mesmo tempo (Pix duplo) | EC-29 |
+| Versionamento de eventos (aditivo, tipo novo, upcasting) | Evento gravado há anos que o código de hoje ainda precisa ler | EC-29 |
+| Modelo paralelo (replay com outra regra) | Correção retroativa e "e se?" sem reescrever o passado | EC-29 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
 | Configuração no log (um servidor por vez ou joint consensus) | Trocar quem vota sem criar duas maiorias independentes | EC-26 |
 | Membro aprendiz até alcançar | Nó novo e vazio que travaria o quórum | EC-26 |
-| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26, EC-27 |
+| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26, EC-27, EC-29 |
 | Certificado de quórum (2f + 1 de 3f + 1) | Decidir com até f réplicas mentindo: dois quóruns sempre têm uma réplica correta em comum | EC-27 |
 | Votação do cliente (f + 1 respostas iguais) | Réplica que responde errado; um gateway que votasse pelo cliente seria outro ponto de confiança | EC-27 |
 | Recuperação proativa (reiniciar quem parece bem, com chaves novas) | Mais de f falhas ao longo da vida, em réplicas que não dá para saber se estão comprometidas | EC-27 |
 | Operação assinada + id pelo hash do conteúdo (grafo de hashes) | Par que forja a autoria ou dá o mesmo nome a duas coisas diferentes (equivocação) | EC-28 |
 | Reconciliação por filtro de Bloom | Sincronizar dois conjuntos grandes mandando só a diferença, em uma ida e volta | EC-28 |
 | Consenso só para o que não comuta (I-confluência) | Pagar coordenação apenas nas operações que quebram um invariante quando concorrentes | EC-28 |
-| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24 |
+| Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24, EC-29 |
 | Grupo de consumidores (cada partição com um dono) | Escalar o consumo sem processar o mesmo evento duas vezes | EC-12, EC-22 |
 | Chave salgada ou agregação em dois níveis | Uma chave com tráfego demais para uma partição só | EC-22, EC-23 |
 | Pré-agregação (lote ou janela) | Consulta que soma milhões de eventos a cada leitura | EC-23, EC-24 |
