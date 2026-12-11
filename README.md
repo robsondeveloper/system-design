@@ -43,6 +43,14 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - a dependência do protocolo em relação ao app, que precisa guardar e mandar o token.
 
     O artigo, por sua vez, não diz como trata grupos em ciclo.
+  - Vídeo 23 (EC-31): [Design a Web Crawler](https://www.youtube.com/watch?v=krsuaUp__pM) (~65 min, Hello Interview, 2024). Um crawler coleta o texto de 10 bilhões de páginas em 5 dias para treinar um LLM, com o roteiro de infraestrutura dos vídeos 10 e 11. O EC confere o vídeo na RFC 9309 (robots.txt), na documentação da AWS e do Kafka, no Web Almanac 2024, no Common Crawl, no relatório do Mercator (Najork e Heydon, 2001) e no artigo de quase-duplicatas do Google (Manku et al., 2007). Corrige cinco pontos:
+    - o SQS não faz backoff exponencial sozinho: o consumidor muda o visibility timeout de cada mensagem;
+    - o padrão da retenção do Kafka por tamanho é sem limite, não 10 GB;
+    - 2 MB é o peso da página inteira. O HTML tem ~33 kB na mediana, e a banda deixa de ser o gargalo;
+    - a conta das máquinas arredonda 7.500 para 10 mil páginas por segundo e 86.400 para 100 mil segundos, e a folga cai de 2 para 1,3 vez;
+    - o robots.txt padronizado não define ritmo, e "1 requisição por segundo" não é padrão de nada.
+
+    O vídeo cita o agendador e o deixa de fora: é a fronteira do Mercator, com uma fila por host. Também omite os erros do robots.txt, a normalização de URL, a corrida no "já existe?", as quase-duplicatas e o DNS bloqueante. A versão escrita do Hello Interview já corrige o SQS e usa 8 máquinas de 200 Gbps.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -183,6 +191,14 @@ O EC-08 decide as permissões dentro do app. Aqui elas saem do app para um servi
 | ID | Sistema | Conceitos principais | Dificuldade | Status |
 |----|---------|----------------------|-------------|--------|
 | [EC-30](estudos-de-caso/EC-30-autorizacao-global.md) | Serviço de autorização para vários apps (tipo Zanzibar) | tupla de relação, namespace, userset, regras de reescrita, checagem como expressão booleana, grupos aninhados e em ciclo, falhar fechado, novo inimigo, snapshot único, tuplas versionadas, token de consistência (zookie), tempo seguro e heartbeat, safe e recent, cache com timestamp, tabela de travas, objeto quente, duplicação com atraso, isolamento por cliente, índice de grupos, watch, busca com ACL | Avançado | ⬜ |
+
+### Trilha 13 — gerar carga nos outros (vídeo 23)
+
+Até aqui, os sistemas recebiam tráfego. O crawler gera tráfego para servidores de outros, e a restrição principal é não derrubá-los. Pressupõe o EC-03 (fila, backoff e DLQ) e o EC-02 (rate limit). O EC-23 e o EC-28 ajudam na Etapa 5, e o EC-05 e o EC-17, na Etapa 6.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-31](estudos-de-caso/EC-31-web-crawler.md) | Web crawler para coletar texto (tipo Common Crawl) | fronteira, pipeline em estágios, ponteiro na fila, visibility timeout e backoff no consumidor, DLQ, reprocessar sem baixar, robots.txt (RFC 9309), politeness fraca e forte, fila por host com heap (Mercator), host gigante, normalização de URL, insert condicional, hash exato e simhash, filtro de Bloom, armadilhas, DNS bloqueante e cache, hosts divididos entre nós | Intermediário/avançado | ⬜ |
 
 ### Próximos candidatos
 
@@ -333,6 +349,16 @@ Perguntas para revisar a autorização de um desenho:
 - **Onde mora a regra?** Relações entre objetos e usuários vão para o serviço; regras de contexto, como horário e rede, ficam no app.
 - **Quantas checagens uma tela faz?** Uma busca com 100 resultados vive na cauda da checagem, não na mediana (00:03:36).
 
+### Gerar carga nos outros (vídeo 23)
+
+Perguntas para revisar um desenho que chama servidores de terceiros, como um crawler, uma sincronização ou um envio em massa:
+- **Quem sofre a sua carga?** O limite por destino é requisito, não otimização (00:07:41). E "uma requisição de cada vez" ainda é rude sem pausa entre elas (Mercator, 3.1).
+- **A premissa da conta está certa?** Com 2 MB por página, a banda decide (00:45:04). Com o HTML real, ~33 kB, decidem as conexões abertas, o DNS e o número de hosts distintos. Confira o número antes de multiplicar.
+- **O maior pedaço limita o todo?** Com um intervalo por host, o host com mais páginas define a duração mínima, com qualquer número de máquinas.
+- **O passo que mais falha está isolado?** Separe o passo caro e instável do barato e guarde o resultado do caro. Repetir o barato fica de graça (00:21:29).
+- **O que é "o mesmo"?** URL normalizada, mesmo texto, quase o mesmo texto: cada definição pega duplicatas diferentes e custa memória diferente.
+- **O estado pode morar com o dono da chave?** Se cada host tem um dono só, a fila, o ritmo e os caches dele dispensam coordenação (Mercator, seção 3).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -340,16 +366,16 @@ Perguntas para revisar a autorização de um desenho:
 | Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04, EC-11, EC-13 |
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30 |
-| Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29 |
+| Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02, EC-31 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
-| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18 |
+| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18, EC-31 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
-| DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18 |
+| DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18, EC-31 |
 | CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11, EC-18 |
 | Saga + compensação | Uma ação de negócio em vários bancos, sem transação distribuída | EC-11, EC-14, EC-18 |
 | CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18, EC-29 |
@@ -359,7 +385,7 @@ Perguntas para revisar a autorização de um desenho:
 | Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
 | Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12, EC-17 |
 | Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
-| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17 |
+| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17, EC-31 |
 | Circuit breaker | Dependência fora do ar por minutos: parar de chamar e falhar rápido | EC-03, EC-17 |
 | Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17, EC-30 |
 | Correlation ID + um sinal por padrão | Seguir um pedido entre serviços e saber que cada proteção funciona | EC-17 |
@@ -371,8 +397,8 @@ Perguntas para revisar a autorização de um desenho:
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
-| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24 |
-| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19, EC-30 |
+| Sharding (chave de partição) | Dividir dados e escrita entre bancos | EC-11, EC-12, EC-13, EC-24, EC-31 |
+| Consistent hashing | Adicionar um nó sem remapear quase tudo | EC-05, EC-11, EC-13, EC-19, EC-30, EC-31 |
 | Paginação por cursor | Listas grandes que mudam durante a leitura | EC-04, EC-06, EC-12, EC-13 |
 | Estado no servidor vs token autocontido | Revogar fácil vs não consultar nada | EC-08 |
 | Núcleo isolado (portas e adaptadores) | Regra de negócio presa ao banco e ao framework: lenta de testar e cara de trocar | EC-16 |
@@ -396,6 +422,10 @@ Perguntas para revisar a autorização de um desenho:
 | Snapshot único por consulta (timestamp na chave do cache) | Resposta que junta leituras de instantes diferentes | EC-30 |
 | Duplicação com atraso (hedging) | Uma réplica lenta de vez em quando define a cauda de quem faz muitas chamadas | EC-30 |
 | Índice desnormalizado só onde dói (fecho transitivo de grupos) | Grupos fundos ou largos demais para seguir ponteiros a cada checagem | EC-30 |
+| Pipeline em estágios (uma fila entre cada passo) | O passo caro e instável repetido porque o passo seguinte falhou ou mudou | EC-31 |
+| Ponteiro na fila (claim check) | Mensagem grande demais para a fila: o conteúdo vai para o object storage, e a fila leva a chave | EC-31 |
+| Fila por destino com horário mínimo (fronteira do Mercator) | Limitar o ritmo por destino sem devolver mensagens à fila sem parar | EC-31 |
+| Simhash (fingerprint de semelhança) | Achar quase-cópias, que um hash exato não vê, comparando poucos bits | EC-31 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
@@ -415,5 +445,5 @@ Perguntas para revisar a autorização de um desenho:
 | Janela com watermark | Decidir quando um minuto está completo, com eventos atrasados | EC-23, EC-24 |
 | Checkpoint (estado e posição juntos) + upsert | Agregador que cai sem perder nem contar de novo | EC-23, EC-24 |
 | Reconciliação em lote (Lambda) | O caminho rápido erra às vezes; o lento confere e corrige | EC-11, EC-23 |
-| Estrutura probabilística (count-min sketch) | Contar bilhões de itens com memória fixa e erro conhecido | EC-24 |
+| Estrutura probabilística (count-min sketch, filtro de Bloom) | Contar ou testar pertinência em bilhões de itens com memória fixa e erro conhecido | EC-24, EC-31 |
 | Defesa em camadas | Nenhuma proteção sozinha basta | EC-09 |
