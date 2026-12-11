@@ -80,6 +80,18 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - a lista `Sent` do reenvio;
     - o test-and-set na cadeia;
     - o dono do lock que acorda depois de perdê-lo.
+  - Vídeos 27 e 28 (EC-35): duas palestras do AWS re:Invent sobre o mesmo serviço em várias regiões. A primeira é [Best practices for creating multi-Region architectures on AWS](https://www.youtube.com/watch?v=CbkqQznZS9Y) (~55 min, 2024, com o caso da Samsung Account), sobre estratégias e decisão de failover. A segunda é [How Netflix Leverages Multiple Regions to Increase Availability](https://www.youtube.com/watch?v=hAyA86QGRnI) (~29 min, 2013), sobre o Isthmus e o ativo-ativo com Cassandra. O EC confere as duas nos relatórios de incidentes da AWS (2012 e 2025), no whitepaper AWS Fault Isolation Boundaries, na documentação do ARC, das global tables e do Cassandra, e no artigo do memcache do Facebook (2013). Na palestra da AWS não achei erro de fato. Na da Netflix, corrige três pontos:
+    - na queda do ELB no Natal de 2012, a AWS desligou de propósito os fluxos do plano de controle, inclusive o de escalar. Não foi sobrecarga;
+    - a conexão persistente entre regiões tira o handshake, não a distância: Virgínia–Oregon custa pelo menos ~35 ms de ida e volta;
+    - o teste dos 500 ms mede a defasagem com a rede sã, não prova nada sobre a partição que o desenho promete aguentar.
+
+    Depois das palestras, o Route 53 ganhou um plano de controle reserva fora de us-east-1, as global tables ganharam um modo forte entre 3 regiões, e a queda de us-east-1 em outubro de 2025 mostrou dependências entre regiões. As duas palestras omitem:
+    - o conflito de escrita e o dado que não pode ser eventual, como o e-mail único;
+    - o RPO;
+    - a invalidação de cache que chega antes do dado;
+    - a demora do DNS;
+    - a folga de capacidade;
+    - como saber que é seguro voltar.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -253,15 +265,20 @@ O EC-20 replica com uma maioria que vota em cada escrita. Aqui a maioria fica s�
 |----|---------|----------------------|-------------|--------|
 | [EC-34](estudos-de-caso/EC-34-replicacao-em-cadeia.md) | Armazenamento replicado em cadeia com leitura em qualquer réplica (tipo CRAQ) | replicação em cadeia, commit na cauda, pipeline, primário/backup, carga do líder, fail-stop, gerente de configuração, t − 1 quedas com t nós, lista `Sent`, deduplicação, split brain, ZooKeeper (efêmeros, sequenciais, watch, versão), epoch, znode ready, muitas cadeias, CRAQ (versões limpas e sujas, consulta de versão), modos de consistência, test-and-set e incremento na cabeça, mini-transação, efeito manada, lock sem manada, fencing, lease de leitura, partição parcial, nó lento | Avançado | ⬜ |
 
-### Próximos candidatos
+### Trilha 17 — o mesmo serviço em várias regiões (vídeos 27 e 28)
 
-O vídeo 3 só cita:
-- **Multirregião:** roteamento por latência, cache e busca por região com um primário único para escrita (hotel, 01:51:27), e uma pilha completa por região (mensageiro, 03:04:29).
+Os ECs anteriores aguentam a queda de uma máquina ou de uma zona. Aqui cai uma região inteira, e a distância entre as cópias passa de 1 ms para dezenas. Pressupõe o EC-19 (LWW, relógios, anti-entropia), o EC-18 (outbox) e o EC-13 (failover dentro da região). O EC-20 ajuda na Etapa 4, e o EC-17, na Etapa 6.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-35](estudos-de-caso/EC-35-servico-multirregiao.md) | Serviço em várias regiões, ativo-ativo e com failover (tipo Netflix) | região e zona, RTO e RPO, os seis passos da recuperação, borda em várias regiões (Isthmus), GeoDNS e TTL, replicação assíncrona por log, defasagem, last writer wins, região dona por chave, consenso entre regiões, unicidade global, invalidação de cache entre regiões, marcador remoto, plano de controle vs plano de dados, estratégias e árvore de decisão de failover, folga de capacidade, failback, dependência escondida, deriva entre regiões, game day, Chaos Kong | Avançado | ⬜ |
+
+### Próximos candidatos
 
 Os vídeos 10 e 11 só citam:
 - **OLAP em tempo real e séries temporais:** Druid, Pinot e ClickHouse fazem a pré-agregação dentro do banco, com views materializadas; TimescaleDB, com agregados contínuos (vídeo 11, 01:25:08 – 01:30:02). O EC-24 só os discute.
 
-Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28), o event sourcing, que o vídeo 7 só definia (EC-29), e a autorização como serviço, que o EC-08 deixava de fora (EC-30).
+Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26), as falhas bizantinas, que o vídeo 8 só citava (EC-27 e EC-28), o event sourcing, que o vídeo 7 só definia (EC-29), a autorização como serviço, que o EC-08 deixava de fora (EC-30), e a multirregião, que o vídeo 3 só citava (EC-35).
 
 ---
 
@@ -442,13 +459,25 @@ Perguntas para revisar um desenho que replica dados:
 - **O nó que saiu sabe que saiu?** Não. Proteja as escritas com um epoch em cada mensagem, e as leituras com um lease. O lease depende do relógio.
 - **Quantos acordam quando o lock é liberado?** Se todos acordam, são N² pedidos. Cada um deve esperar só quem está na frente.
 
+### Várias regiões (vídeos 27 e 28)
+
+Perguntas para revisar um desenho que roda em mais de uma região:
+- **Para quê?** Latência, regulação e disponibilidade levam a desenhos diferentes. A regulação pede regiões que não compartilham nada; a disponibilidade pede cópias.
+- **Qual é o limite, do começo do problema ao fim?** Conte detectar, avisar, escalar e decidir, não só virar. Na loja de sapatos da AWS, a virada levou 15 dos 55 minutos.
+- **Cada dado aguenta qual consistência?** Last writer wins serve para a posição de um vídeo. Um e-mail único pede uma região dona ou consenso, e o forte cobra a física em cada escrita.
+- **O que se perde quando a região cai?** O que ela aceitou e não replicou. Meça a defasagem e escreva o RPO.
+- **A recuperação depende da região que caiu?** Plano de controle, emissor de token, configuração: tudo o que a virada usa tem que estar fora dela.
+- **Quando virar, e quem decide?** Uma regra escrita antes, com limiares e prazo, e um substituto para quem decide.
+- **Cabe na região que sobra?** Folga provisionada, cache frio e corte de carga.
+- **Já testou?** Com tráfego crescente, e depois com a região inteira.
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
 |--------|----------------------|--------------|
 | Cache-aside | Leituras repetidas de dados que mudam pouco | EC-01, EC-04, EC-11, EC-13 |
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
-| Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30 |
+| Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30, EC-35 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02, EC-31, EC-34 |
 | Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31, EC-32, EC-33, EC-34 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
@@ -456,7 +485,7 @@ Perguntas para revisar um desenho que replica dados:
 | Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18, EC-31, EC-33 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
 | Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31, EC-32, EC-33, EC-34 |
-| Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
+| Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18, EC-35 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
 | DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18, EC-31, EC-33 |
 | CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11, EC-18 |
@@ -464,8 +493,8 @@ Perguntas para revisar um desenho que replica dados:
 | CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18, EC-29 |
 | Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14, EC-16 |
 | Chamada síncrona vs evento | Cadeia de chamadas: o cliente espera a soma, e qualquer falha derruba o pedido | EC-03, EC-16 |
-| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13, EC-25, EC-34 |
-| Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
+| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13, EC-25, EC-34, EC-35 |
+| Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13, EC-35 |
 | Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12, EC-17 |
 | Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
 | Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17, EC-31, EC-33, EC-34 |
@@ -476,7 +505,7 @@ Perguntas para revisar um desenho que replica dados:
 | Object storage + URL assinada | Arquivo grande fora do banco e fora do servidor de aplicação | EC-10, EC-12, EC-13, EC-32 |
 | CDN | Conteúdo pesado e popular servido perto do usuário | EC-10 |
 | Índice a partir da consulta lenta | Leitura que varre a tabela inteira; cada índice a mais custa escrita | EC-10, EC-13 |
-| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13, EC-29, EC-30 |
+| Réplicas de leitura + read-your-writes | Escalar leitura sem esconder do usuário a própria escrita | EC-10, EC-13, EC-29, EC-30, EC-35 |
 | Banco de busca separado | Busca textual, geográfica e por relevância sem pesar no banco transacional | EC-11 |
 | Índice geográfico (geohash, R-tree, quad tree) | Achar o que está perto sem varrer tudo | EC-11, EC-15 |
 | Estado efêmero refeito pelos clientes | Dado que muda a cada segundos: perder custa segundos, não dados | EC-12, EC-15 |
@@ -488,15 +517,15 @@ Perguntas para revisar um desenho que replica dados:
 | Monólito modular, extração por motivo medido | Dividir só o que tem razão; a rede passa a cobrar latência, falha parcial e duplicata | EC-13, EC-15, EC-16 |
 | API gateway (roteamento, checagens comuns, agregação) | Cliente preso ao layout interno, checagem repetida em cada serviço, muitas idas e voltas no celular | EC-02, EC-16 |
 | Quórum (r + w > n) + read repair + anti-entropia | Ler a escrita mais recente com réplicas fora, e réplicas que convergem sozinhas | EC-19 |
-| Relógio lógico (Lamport) | Ordenar eventos sem confiar no relógio de parede, cujo skew pode passar do intervalo entre eles | EC-19, EC-21 |
+| Relógio lógico (Lamport) | Ordenar eventos sem confiar no relógio de parede, cujo skew pode passar do intervalo entre eles | EC-19, EC-21, EC-35 |
 | Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
-| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25, EC-32 |
+| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25, EC-32, EC-35 |
 | Consenso (Raft, PBFT) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26, EC-27 |
 | Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20, EC-33, EC-34 |
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21, EC-28 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32, EC-33, EC-34 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32, EC-33, EC-34, EC-35 |
 | Event sourcing (eventos como fonte da verdade) | Saldo que ninguém explica, pergunta nova sobre o passado, auditoria que o DBA não consegue burlar | EC-29 |
 | Versão esperada no stream (concorrência otimista) | Dois comandos que passam pela mesma regra ao mesmo tempo (Pix duplo) | EC-29 |
 | Versionamento de eventos (aditivo, tipo novo, upcasting) | Evento gravado há anos que o código de hoje ainda precisa ler | EC-29 |
@@ -530,6 +559,13 @@ Perguntas para revisar um desenho que replica dados:
 | Lease de leitura | Réplica isolada que responde com dado velho sem saber que saiu | EC-20, EC-34 |
 | Esperar só o antecessor (lock sem efeito manada) | Cada liberação acorda todos os que esperam e gera N² pedidos | EC-34 |
 | Marcador de pronto (znode ready) | Leitor que vê uma configuração escrita pela metade | EC-34 |
+| Ativo-ativo com replicação assíncrona por log entre regiões | Uma região inteira fora, ou usuários longe da única região | EC-35 |
+| Região dona por chave (a escrita vai à dona) | Unicidade e senha que não aguentam last writer wins entre regiões | EC-35 |
+| Invalidação do cache pelo fluxo da replicação + marcador remoto | Cache da outra região reabastecido com o valor velho antes de o dado chegar | EC-35 |
+| Roteamento pelo plano de dados (estabilidade estática) | Failover que depende do plano de controle da região que caiu | EC-35 |
+| Árvore de decisão de failover com prazo | Virar tarde demais, ou ninguém com autoridade para decidir | EC-35 |
+| Game day com tráfego crescente + queda de região de propósito | Failover que nunca foi testado de verdade | EC-35 |
+| Verificador de deriva entre regiões (versão e configuração) | Uma região rodando código ou configuração diferente sem ninguém saber | EC-35 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |

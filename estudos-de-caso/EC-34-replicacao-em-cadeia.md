@@ -264,7 +264,7 @@ flowchart LR
 - Por que o mesmo gerente serve para dividir as chaves entre cadeias e para decidir quem está vivo?
 
 ## Fora de escopo
-- Cadeias entre datacenters e o ZooKeeper entre regiões (CRAQ, §3.3 e §3.4): ficam para o tema de multirregião.
+- Cadeias entre datacenters e o ZooKeeper entre regiões (CRAQ, §3.3 e §3.4): só discutir, junto com o EC-35, de multirregião.
 - Multicast para escritas grandes (CRAQ, §4.2).
 - Mini-transações em várias cadeias (CRAQ, §4.1.3; só discutir).
 - Disco: os nós guardam tudo em memória, como no artigo. A queda de todos os nós de uma cadeia perde os dados dela.

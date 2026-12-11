@@ -180,4 +180,4 @@ flowchart LR
 - Um usuário em Tóquio conversa com um em Londres (vídeo 03:04:29): em que região a mensagem é gravada? E se as duas regiões perderem contato entre si?
 
 ## Fora de escopo
-Chamadas de voz e vídeo (WebRTC), status/stories, backup em nuvem do usuário, busca no histórico, prévias de link, criptografia em grupos (sender keys), multirregião (vídeo 03:04:29; só discutir no `NOTES.md`), feature flags (03:11:35; só discutir), rate limiting por ação com penalidade progressiva (vídeo 02:45:02; o algoritmo é o do EC-02, e a penalidade progressiva pode virar uma etapa extra lá), autenticação real (EC-08).
+Chamadas de voz e vídeo (WebRTC), status/stories, backup em nuvem do usuário, busca no histórico, prévias de link, criptografia em grupos (sender keys), multirregião (vídeo 03:04:29; só discutir no `NOTES.md`; o EC-35 implementa), feature flags (03:11:35; só discutir), rate limiting por ação com penalidade progressiva (vídeo 02:45:02; o algoritmo é o do EC-02, e a penalidade progressiva pode virar uma etapa extra lá), autenticação real (EC-08).
