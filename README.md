@@ -12,6 +12,12 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
   - Vídeo 7 (EC-16 a EC-18): [System Design Architecture Patterns Full Course in 2 Hours](https://www.youtube.com/watch?v=TnoW2ZrzUWI) — Cloud X Berry, ~2h05. Uma loja online fictícia atravessa cinco módulos de padrões: estrutura, entrada e comunicação, mensagens confiáveis, falhas e dados entre serviços. Cada padrão entra depois que a solução simples quebra, com o custo dito. Canal pequeno e vídeo recente. As contas conferem; os ECs apontam uma contradição (qual módulo carrega a loja) e o que o vídeo deixa de fora.
   - Vídeo 8 (EC-19 a EC-21): [Distributed Systems lecture series](https://www.youtube.com/playlist?list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB) — Martin Kleppmann (Universidade de Cambridge), 23 aulas curtas, ~7h. É a segunda metade do curso de sistemas concorrentes e distribuídos de Cambridge: modelos de sistema, tempo físico e lógico, broadcast, replicação, consenso (Raft), consistência e dois casos reais (edição colaborativa e Spanner). As aulas não desenham sistemas: ensinam algoritmos com pseudocódigo, e os ECs os transformam em três sistemas. As contas conferem. Dois pontos divergem de fontes primárias: a regra de commit do Raft dita na aula não tem a checagem de termo que as notas do curso trazem, e a espera no commit do Spanner é de ~8 ms em média, não 4 ms.
   - Vídeos 9 a 11 (EC-22 a EC-24): [Kafka System Design Deep Dive](https://www.youtube.com/watch?v=DU8o-OTeoCc) (~44 min), [Design an Ad Click Aggregator](https://www.youtube.com/watch?v=Zcv_899yqhI) (~1h02) e [Top-K System Design](https://www.youtube.com/watch?v=y-tA2NW4LNY) (~1h32) — Hello Interview. O primeiro explica uma tecnologia; os outros dois desenham sistemas de streaming que a usam. As contas de escala conferem. Os ECs corrigem padrões do Kafka citados errado (retenção por tamanho, fator de replicação, `acks`), o checkpoint dispensado no agregador, o desenho final que o vídeo diz não ser Lambda e o descarte de eventos atrasados num sistema que prometeu resultado exato.
+  - Vídeos 12 a 14 (EC-25 e EC-26): [SWIM – Protocol to Build a Cluster](https://www.youtube.com/watch?v=0bAJ4iNnf5M) (~41 min, Vladislav Shpilevoy, do Tarantool, no FOSDEM 2020), [Raft lecture (Raft user study)](https://www.youtube.com/watch?v=YbZ3zDzDnrw) (~58 min, John Ousterhout) e [MIT 6.824, Lecture 7: Fault Tolerance: Raft (2)](https://www.youtube.com/watch?v=4r8Mz3MMivY) (~1h18, primavera de 2020). O primeiro descreve um protocolo de membership por gossip e as extensões que a produção pediu. Os outros dois são aulas de Raft, das quais interessam a troca de membros e o snapshot, o que o EC-20 deixou de fora. As contas conferem. Os ECs corrigem três pontos:
+    - a ordem da suspeita no SWIM: na palestra, o nó é declarado morto sem prazo para se defender;
+    - a afirmação de que toda troca de configuração precisa de duas fases: trocar um servidor por vez dispensa a fase intermediária, ao custo de um bug achado em 2015;
+    - o que a aula de Raft deixa de fora: o nó novo vazio e o nó removido que derruba o líder.
+
+    A legenda automática do vídeo do FOSDEM sai em russo. A transcrição veio de uma recópia com os mesmos tempos.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -119,6 +125,15 @@ Um log particionado e dois sistemas que contam eventos em cima dele. Faça na or
 | [EC-23](estudos-de-caso/EC-23-agregador-de-cliques.md) | Agregador de cliques em anúncios | redirect com registro, agregação em lote vs stream, janela com watermark, upsert idempotente, checkpoint, agregação em dois níveis, deduplicação por impressão assinada, reconciliação, Lambda e Kappa | Avançado | ⬜ |
 | [EC-24](estudos-de-caso/EC-24-top-k.md) | Top-K de vídeos mais vistos | pré-agregação por janela, índice ordenado, merge de top-K por shard, cache pré-computado, folga para recuperar, janela deslizante, eventos atrasados, count-min sketch | Avançado | ⬜ |
 
+### Trilha 9 — cluster que muda (vídeos 12 a 14)
+
+O que as trilhas 7 e 8 supunham fixo: o conjunto de nós. Faça o EC-25 primeiro. Ele constrói a visão de quem está no cluster, barata e fracamente consistente. O EC-26 troca os membros de um grupo Raft, onde a visão precisa ser única, e usa o detector do EC-25 para propor as trocas. Pressupõem o EC-19 (detector por timeout, anti-entropia e anel) e o EC-20 (Raft).
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-25](estudos-de-caso/EC-25-membership-por-gossip.md) | Membership por gossip (tipo memberlist, SWIM) | heartbeat de todos para todos, ping e ping indireto, round-robin, disseminação por infecção, suspeita, encarnação, anti-entropia, detecção de restart, saída voluntária, visão fracamente consistente, nó lento (Lifeguard) | Intermediário/avançado | ⬜ |
+| [EC-26](estudos-de-caso/EC-26-raft-com-membros-que-mudam.md) | Grupo Raft que muda de membros (tipo etcd) | configuração no log, troca direta e duas maiorias, um servidor por vez, o bug de 2015 e o no-op, aprendiz e rodadas de alcance, snapshot e InstallSnapshot, transferência de liderança, servidor removido que atrapalha, troca automática, joint consensus | Avançado | ⬜ |
+
 ### Próximos candidatos
 
 O vídeo 3 só cita:
@@ -129,12 +144,11 @@ O vídeo 7 só cita:
 
 O vídeo 8 só cita:
 - **Tolerância a falhas bizantinas:** 3f + 1 nós para tolerar f nós maliciosos, e assinaturas digitais (aula 2.2, 00:05:01 e 00:06:02). O consenso bizantino só é mencionado, como coisa de blockchains (aula 6.1, 00:09:40).
-- **Grupo de nós que muda:** as aulas assumem um conjunto fixo e conhecido de nós (aula 4.2, 00:00:48). A entrada e a saída de nós no Raft ficam de fora do EC-20.
 
 Os vídeos 10 e 11 só citam:
 - **OLAP em tempo real e séries temporais:** Druid, Pinot e ClickHouse fazem a pré-agregação dentro do banco, com views materializadas; TimescaleDB, com agregados contínuos (vídeo 11, 01:25:08 – 01:30:02). O EC-24 só os discute.
 
-Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), e a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos).
+Já viraram ECs: o banco sem ponto único de falha, que o vídeo 2 adiava (EC-13, Etapa 5), a separação do monólito em serviços, que o vídeo 4 prometia (EC-16, Etapa 3, numa loja em vez do app de fotos), e o grupo de nós que muda, que as aulas do vídeo 8 assumiam fixo (EC-25 e EC-26).
 
 ---
 
@@ -233,6 +247,17 @@ Quando o sistema não tem um usuário final (um agregador, um top-K), o roteiro 
 - **A conta no meio do design, para decidir:** 70 bilhões por dia viram ~800 mil escritas por segundo, e só então o banco único é descartado (vídeo 11, 00:37:50 – 00:42:30).
 - **Aproximar só se ninguém se importar:** quem perceberia se a resposta estivesse errada, e se importaria (vídeo 11, 01:11:55)?
 
+### Quem está no grupo (vídeos 12 a 14)
+
+Os membros mudam: máquinas morrem, o cluster cresce, um deploy troca tudo. Perguntas para revisar um desenho:
+- **Quem decide quem é membro?** Se a resposta precisa ser única, como quem vota ou quem é dono de um shard, ela passa pelo consenso: a configuração define o que é maioria (vídeo 13, 00:48:16). Se basta todos concordarem em alguns segundos, como quem recebe tráfego, um gossip resolve e escala para milhares de nós (vídeo 12, 00:09:11).
+- **Quanto custa saber quem caiu?** Todos vigiando todos custa N² mensagens (vídeo 12, 00:02:20). Por amostragem, a carga por nó fica constante, e a notícia chega a todos em log N rodadas (00:06:42).
+- **"Morto" segundo quem?** Um timeout não prova nada (vídeo 8, aula 2.4). Antes de agir, dê ao acusado tempo para se defender e uma forma de dizer qual notícia é a mais nova: encarnação, termo.
+- **Uma fase só?** Desconfie de quem decide algo distribuído em uma fase (vídeo 13, 00:50:00). Quando parece dar certo, é porque o problema foi restringido, como na troca de um servidor por vez, e mesmo essa teve bug.
+- **O que o nó novo precisa receber?** O estado inteiro, não só as mudanças recentes: um snapshot (vídeo 14, 00:57:45). Até alcançar os outros, ele não pode contar no quórum.
+- **Trocar a máquina ou sobreviver a uma queda de energia?** São falhas diferentes. A primeira pede um jeito de pôr em dia um nó vazio; a segunda, que o estado esteja no disco (vídeo 14, 00:33:46 – 00:35:23).
+- **O algoritmo funciona só com a maioria mínima de pé?** Ele nunca tem a informação completa: pode haver algo importante nos nós que estão fora (vídeo 13, 00:57:52).
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -255,7 +280,7 @@ Quando o sistema não tem um usuário final (um agregador, um top-K), o roteiro 
 | CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18 |
 | Fan-out | Um evento entregue a muitos destinos | EC-03, EC-04, EC-07, EC-12, EC-14, EC-16 |
 | Chamada síncrona vs evento | Cadeia de chamadas: o cliente espera a soma, e qualquer falha derruba o pedido | EC-03, EC-16 |
-| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13 |
+| Health check + redundância | Tirar do caminho o que caiu e não depender de uma peça só | EC-05, EC-07, EC-12, EC-13, EC-25 |
 | Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
 | Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12, EC-17 |
 | Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
@@ -281,13 +306,19 @@ Quando o sistema não tem um usuário final (um agregador, um top-K), o roteiro 
 | Quórum (r + w > n) + read repair + anti-entropia | Ler a escrita mais recente com réplicas fora, e réplicas que convergem sozinhas | EC-19 |
 | Relógio lógico (Lamport) | Ordenar eventos sem confiar no relógio de parede, cujo skew pode passar do intervalo entre eles | EC-19, EC-21 |
 | Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
-| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21 |
-| Consenso (Raft) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20 |
+| Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25 |
+| Consenso (Raft) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26 |
 | Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20 |
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26 |
+| Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
+| Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
+| Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
+| Configuração no log (um servidor por vez ou joint consensus) | Trocar quem vota sem criar duas maiorias independentes | EC-26 |
+| Membro aprendiz até alcançar | Nó novo e vazio que travaria o quórum | EC-26 |
+| Snapshot + compactação do log | Log que cresce sem limite, restart que reaplica tudo e nó novo sem o começo do log | EC-26 |
 | Log particionado retido (a posição fica com o consumidor) | Vários consumidores, cada um no seu ritmo, relendo quando precisar | EC-22, EC-23, EC-24 |
 | Grupo de consumidores (cada partição com um dono) | Escalar o consumo sem processar o mesmo evento duas vezes | EC-12, EC-22 |
 | Chave salgada ou agregação em dois níveis | Uma chave com tráfego demais para uma partição só | EC-22, EC-23 |

@@ -202,4 +202,4 @@ flowchart LR
 - Seu serviço precisa mesmo de consenso, ou um banco com primário e failover (EC-13) basta?
 
 ## Fora de escopo
-Mudança de membros do grupo (consenso conjunto ou um nó por vez), snapshot e compactação do log (um seguidor muito atrasado receberia um snapshot), Paxos e Multi-Paxos (só a comparação), consenso bizantino (aula 6.1, 00:09:40; aula 2.2), watches e notificações de mudança, leitura em seguidores, multirregião e TrueTime de verdade (GPS e relógio atômico em cada data center, aula 8.2, 00:13:59).
+Mudança de membros do grupo (consenso conjunto ou um nó por vez) e snapshot com compactação do log, em que um seguidor muito atrasado recebe um snapshot (os dois no EC-26), Paxos e Multi-Paxos (só a comparação), consenso bizantino (aula 6.1, 00:09:40; aula 2.2), watches e notificações de mudança, leitura em seguidores, multirregião e TrueTime de verdade (GPS e relógio atômico em cada data center, aula 8.2, 00:13:59).
