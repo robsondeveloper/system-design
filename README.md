@@ -59,6 +59,15 @@ Cada EC fica em seu próprio arquivo em `estudos-de-caso/` e foi escrito para se
     - um cursor guardado na pasta não serve para dois dispositivos: ele é por dispositivo e fica com o cliente.
 
     A notificação por parte do multipart, que o vídeo diz não existir, passou a existir em 2026. O vídeo também omite os conflitos entre edições offline, o último estado sincronizado (as três árvores do Nucleus), o arquivo apagado e o commit atrasado que o polling por `updated_at` perde, o corte pelo conteúdo, mover e renomear, os arquivos pequenos e o teste aleatório. A versão escrita do Hello Interview usa WebSocket ou SSE e escolhe last write wins nos conflitos.
+  - Vídeo 25 (EC-33): [Distributed Job Scheduler](https://www.youtube.com/watch?v=pzDwYHRzEnk) (~30 min, Jordan, canal Jordan has no life, 2024). Jobs agendados por cron e em DAGs, distribuídos entre executores, com retries. O EC confere o vídeo na documentação do PostgreSQL, do MySQL, do MongoDB, do Kubernetes (CronJob), do Airflow e do Jenkins, no cron(8) do Debian, no capítulo de MLFQ do OSTEP e no texto de Kleppmann sobre travas distribuídas (2016). Corrige seis pontos:
+    - ler a tabela não trava as escritas (MVCC). A disputa é entre agendadores que pegam as mesmas linhas, e a resposta é `SKIP LOCKED`;
+    - no MLFQ, o job que estoura a cota desce de prioridade, e o sistema operacional não joga fora o que ele já fez;
+    - "milhões por dia" são ~116 por segundo, e os "bilhões" são o histórico de um ano;
+    - 2PC não faz um binário qualquer rodar uma vez só: o efeito dele não entra na transação;
+    - a trava com prazo tem saída, o fencing token;
+    - o executor que só agenda a próxima ocorrência depois de um sucesso para o cron na primeira falha.
+
+    O vídeo também omite o pico do minuto zero, as execuções perdidas, o heartbeat do job longo, o limite de tentativas, o fuso e o horário de verão, e as regras de disparo do DAG. O Kafka, que o vídeo descarta pela partição presa, ganhou filas (share groups) prontas para produção em 2026.
 - **Stack preferida:** _a definir depois de fechar a lista completa de estudos de caso_ (se vazio, o agent deve perguntar antes de começar)
 - **Infra local:** Docker + docker-compose
 
@@ -215,6 +224,14 @@ O EC-21 sincroniza um documento olhando dentro dele. Aqui o arquivo é grande e 
 | ID | Sistema | Conceitos principais | Dificuldade | Status |
 |----|---------|----------------------|-------------|--------|
 | [EC-32](estudos-de-caso/EC-32-sincronizacao-de-arquivos.md) | Sincronização de arquivos entre dispositivos (tipo Dropbox) | URL pré-assinada, multipart e upload retomável, tamanho da parte contra limite de partes, trust but verify, notificação do storage, blocos endereçados pelo conteúdo, delta sync e deduplicação, chunking pelo conteúdo (Rabin), agrupar arquivos pequenos, coleta de órfãos, log com cursor por dispositivo, buraco na sequência, tombstone, long polling com jitter, revisão e cópia em conflito, três árvores, id estável, reconciliação, teste aleatório determinístico | Intermediário/avançado | ⬜ |
+
+### Trilha 15 — trabalho no horário certo (vídeo 25)
+
+Os ECs anteriores processam o que chega. Aqui o trabalho é disparado pelo relógio, em qualquer máquina livre, e roda pelo menos uma vez sem que a repetição estrague o resultado. Pressupõe o EC-03 (fila, backoff e DLQ) e o EC-31 (lease e heartbeat). O EC-14 e o EC-20 ajudam na Etapa 5, e o EC-18, na Etapa 3.
+
+| ID | Sistema | Conceitos principais | Dificuldade | Status |
+|----|---------|----------------------|-------------|--------|
+| [EC-33](estudos-de-caso/EC-33-agendador-de-jobs.md) | Agendador de jobs distribuído com cron e DAGs (tipo Airflow) | tabela como fila com horário, claim com `SKIP LOCKED`, MVCC, lease e heartbeat, tentativa como fencing token, retry com limite e DLQ, ocorrência única por horário, política de sobreposição e de execuções perdidas, DAG com epochs, ciclo e ordenação topológica, regras de disparo, empurrar vs partição vs puxar, filas por nível e MLFQ, trava com prazo, fencing, idempotência, minuto zero e hash estável, fuso e horário de verão, histórico particionado | Intermediário/avançado | ⬜ |
 
 ### Próximos candidatos
 
@@ -385,6 +402,16 @@ Perguntas para revisar um desenho que mantém cópias em vários dispositivos, c
 - **Como o leitor sabe que há novidade?** Polling custa requisições vazias; long polling e WebSocket custam conexões abertas. Escolha pelo atraso que o produto aceita e espalhe os retornos com jitter.
 - **Quem mudou: eu ou o outro?** Sem guardar o último estado em comum, apagar e criar parecem iguais. Com ele, a edição concorrente vira conflito explícito, e nada se perde.
 
+### Trabalho agendado (vídeo 25)
+
+Perguntas para revisar um desenho que dispara trabalho pelo relógio, como um cron, um lembrete ou um relatório:
+- **O que acontece se rodar duas vezes?** Vai rodar: o Kubernetes avisa que um CronJob pode criar dois Jobs ou nenhum. Proteja o efeito com idempotência ou fencing, não o disparo.
+- **Quem pega o trabalho, e até quando?** Um claim atômico (`SKIP LOCKED`) com prazo, e um heartbeat para o job que demora mais que o prazo.
+- **E se o agendador ficou fora do ar?** Rodar todas as ocorrências perdidas, só a última ou nenhuma é decisão de produto. Escreva a política.
+- **E se a execução anterior ainda está rodando?** Permitir, pular ou substituir: outra política explícita.
+- **Todo mundo no minuto zero?** Espalhe com um hash estável do nome, não com o relógio de cada um.
+- **Em que fuso, e com qual regra para o horário de verão?** "Às 2:30" pode não existir num dia e existir duas vezes em outro.
+
 ### Padrões que se repetem
 
 | Padrão | Problema que resolve | Onde aparece |
@@ -393,15 +420,15 @@ Perguntas para revisar um desenho que mantém cópias em vários dispositivos, c
 | Invalidação + TTL de segurança | Cache servindo dado velho, ou dado de privacidade velho | EC-10, EC-11, EC-13 |
 | Proteção contra stampede (lock, jitter, renovação antecipada) | Chave quente expira e todos vão ao banco ao mesmo tempo | EC-13, EC-24, EC-30 |
 | Estado compartilhado + operação atômica | Contagem correta com vários servidores | EC-01, EC-02, EC-31 |
-| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31, EC-32 |
+| Lock de linha ou update condicional | Verificar e depois gravar sem corrida (double booking) | EC-11, EC-14, EC-15, EC-18, EC-20, EC-29, EC-31, EC-32, EC-33 |
 | Reserva com TTL + update condicional como garantia | Segurar um recurso escasso por um tempo: o TTL coordena, o banco garante | EC-11, EC-14, EC-15 |
 | Fila virtual (controle de admissão) | Mais gente do que capacidade: deixar entrar no ritmo que o backend e o estoque aguentam | EC-14 |
-| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18, EC-31 |
+| Fila durável + workers | Aceitar agora, processar depois, absorver picos | EC-03, EC-04, EC-12, EC-15, EC-18, EC-31, EC-33 |
 | Gravação em lote | Throughput de escrita muito acima de um insert por vez | EC-12, EC-22, EC-24 |
-| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31, EC-32 |
+| Idempotência | Entrega at-least-once sem efeito duplicado | EC-03, EC-04, EC-06, EC-07, EC-11, EC-12, EC-17, EC-18, EC-19, EC-20, EC-21, EC-22, EC-23, EC-27, EC-29, EC-31, EC-32, EC-33 |
 | Outbox | Evitar escrita dupla (banco + fila) inconsistente | EC-03, EC-04, EC-18 |
 | Ordem por chave (partição) | Eventos da mesma entidade processados fora de ordem por vários consumidores | EC-18, EC-22 |
-| DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18, EC-31 |
+| DLQ com reprocessamento | Mensagem que nunca dá certo: tirar da frente sem perder, e uma pessoa resolve | EC-03, EC-12, EC-18, EC-31, EC-33 |
 | CDC (ler o log do banco) | Manter outro armazenamento em sincronia sem escrita dupla | EC-11, EC-18 |
 | Saga + compensação | Uma ação de negócio em vários bancos, sem transação distribuída | EC-11, EC-14, EC-18 |
 | CQRS (modelo de leitura + projeção) | Tela que junta vários serviços e pesa nos bancos de escrita | EC-11, EC-18, EC-29 |
@@ -411,7 +438,7 @@ Perguntas para revisar um desenho que mantém cópias em vários dispositivos, c
 | Failover + backup com PITR | O primário morre; um `DELETE` errado chega a todas as réplicas | EC-13 |
 | Caminho degradado | A peça rápida caiu; seguir mais devagar pelo caminho durável | EC-01, EC-02, EC-12, EC-17 |
 | Timeout + orçamento de tempo | Dependência lenta prende threads, e a falha sobe em cascata | EC-01, EC-02, EC-17 |
-| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17, EC-31 |
+| Retry com backoff, jitter e limite | Falha de segundos sem virar tempestade de retries | EC-03, EC-17, EC-31, EC-33 |
 | Circuit breaker | Dependência fora do ar por minutos: parar de chamar e falhar rápido | EC-03, EC-17 |
 | Bulkhead (recurso separado por dependência ou prioridade) | Uma dependência lenta, ou um tipo de trabalho, consome o pool de todos | EC-03, EC-17, EC-30 |
 | Correlation ID + um sinal por padrão | Seguir um pedido entre serviços e saber que cada proteção funciona | EC-17 |
@@ -435,11 +462,11 @@ Perguntas para revisar um desenho que mantém cópias em vários dispositivos, c
 | Vetor de versão (detectar concorrência) | Duas escritas concorrentes: guardar as duas em vez de descartar uma sem avisar | EC-19 |
 | Tombstone | Apagar sem que uma réplica atrasada traga o valor de volta | EC-19, EC-21, EC-25, EC-32 |
 | Consenso (Raft, PBFT) + replicação de máquina de estados | Uma ordem única de comandos, com troca automática de líder e sem split brain | EC-20, EC-26, EC-27 |
-| Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20 |
+| Fencing (termo, token ou update condicional) | Líder antigo, ou dono antigo de um lock, que ainda acha que manda | EC-14, EC-20, EC-33 |
 | 2PC sobre consenso | Coordenador que morre depois do prepare e deixa todos travados | EC-20 |
 | CRDT | Edição offline em várias réplicas que converge sem coordenação e sem perder edições | EC-21, EC-28 |
 | Broadcast causal (holdback) | Resposta que aparece antes da pergunta; delete que chega antes do insert | EC-21 |
-| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32 |
+| Verificador sobre o histórico | Provar a garantia de consistência em vez de supô-la | EC-19, EC-20, EC-26, EC-27, EC-28, EC-29, EC-32, EC-33 |
 | Event sourcing (eventos como fonte da verdade) | Saldo que ninguém explica, pergunta nova sobre o passado, auditoria que o DBA não consegue burlar | EC-29 |
 | Versão esperada no stream (concorrência otimista) | Dois comandos que passam pela mesma regra ao mesmo tempo (Pix duplo) | EC-29 |
 | Versionamento de eventos (aditivo, tipo novo, upcasting) | Evento gravado há anos que o código de hoje ainda precisa ler | EC-29 |
@@ -460,6 +487,12 @@ Perguntas para revisar um desenho que mantém cópias em vários dispositivos, c
 | Último estado sincronizado (base do merge, três árvores) | Não saber se a mudança foi local ou remota e confundir apagar com criar | EC-32 |
 | Id estável em vez de caminho | Renomear vira apagar e criar, e mover uma pasta vira uma operação por arquivo | EC-32 |
 | Teste aleatório determinístico (semente + simulação) | Bug de concorrência que só aparece numa ordem rara de eventos, e que não se reproduz | EC-32 |
+| Tabela como fila: claim com `SKIP LOCKED` + lease | Vários consumidores disputando as mesmas linhas, e o que caiu segurando trabalho | EC-03, EC-18, EC-33 |
+| Puxar em vez de empurrar (o livre pede trabalho) | Job curto preso atrás de um longo enquanto outros executores ficam parados | EC-33 |
+| Política explícita de sobreposição e de execuções perdidas | Agendador que volta de uma queda e dispara tudo, ou job que roda em cima da execução anterior | EC-33 |
+| Dependências contadas na mesma transação (DAG com epochs) | Disparar a tarefa quando todos os pais terminam, uma vez só, mesmo com pais terminando juntos | EC-33 |
+| Hash estável para espalhar horários (o `H` do Jenkins) | Todo mundo agendado no minuto zero | EC-33 |
+| Fuso por agendamento e regra explícita de horário de verão | Job que roda duas vezes ou nenhuma quando o relógio muda | EC-33 |
 | Detector por amostragem (ping, ping indireto, suspeita) | Saber quem caiu num cluster grande sem N² mensagens e sem expulsar quem perdeu um pacote | EC-25 |
 | Gossip de carona (infecção) | Espalhar uma notícia a N nós em log N rodadas, com carga constante por nó | EC-21, EC-25 |
 | Versão que só o dono incrementa (encarnação, geração) | Desmentir um boato sobre si e descartar notícia velha ou de antes do restart | EC-25 |
