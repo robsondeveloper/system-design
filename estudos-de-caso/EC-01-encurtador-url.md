@@ -15,7 +15,7 @@ Premissas do curso: sem links customizados, links não expiram e analytics é "b
 - [x] RF-01 — Criar link curto a partir de uma URL longa.
 - [x] RF-02 — `GET /{code}` redireciona para a URL original.
 - [x] RF-03 — Código com até 7 caracteres base62 (`0-9a-zA-Z`) que nunca se repete.
-- [ ] RF-04 — Códigos não são enumeráveis: decodificar um código e somar 1 não pode gerar outro link válido de forma trivial.
+- [x] RF-04 — Códigos não são enumeráveis: decodificar um código e somar 1 não pode gerar outro link válido de forma trivial.
 - [ ] RF-05 (Etapa 5) — Expiração opcional por link.
 - [ ] RF-06 (Etapa 5) — Contagem de cliques por link.
 - [ ] RF-07 (Etapa 5) — Desativar um link (ex.: aponta para um golpe).
@@ -87,7 +87,7 @@ flowchart LR
 
 ## Critérios de aceite
 - [x] Testes cobrem criação, redirect, `404` e unicidade.
-- [ ] Etapa 2+: 1.000 criações concorrentes geram 1.000 códigos distintos.
+- [x] Etapa 2+: 1.000 criações concorrentes geram 1.000 códigos distintos.
 - [ ] Etapa 3: 200 requisições ao mesmo código geram 1 leitura no banco.
 - [ ] Etapa 3: com o Redis parado, o redirect continua funcionando.
 - [ ] Etapa 4: reiniciar uma instância não gera código repetido (lacunas na sequência são aceitáveis).
