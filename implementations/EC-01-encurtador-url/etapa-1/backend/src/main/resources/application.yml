@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: shortener
+  web:
+    error:
+      include-message: always   # o 400 diz o que está errado na url
+  datasource:
+    # Padrão para rodar o app no host com o Postgres do compose; no compose e nos testes
+    # a URL é sobrescrita.
+    url: jdbc:postgresql://localhost:10132/shortener
+    username: shortener
+    password: shortener
+
+shortener:
+  base-url: http://localhost:8080
+  code-strategy: counter   # counter | hash
+  hash-length: 7
+  max-attempts: 10
+  redirect-status: 302
+
+# O endpoint prometheus do Actuator responde em /metrics (convenção do repositório).
+# Só health e prometheus ficam expostos; o endpoint "metrics" do Actuator (JSON) também
+# usaria /metrics e por isso fica de fora.
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics

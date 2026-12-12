@@ -12,9 +12,9 @@ O usuário cola uma URL longa e recebe um link curto. Quem clica no link curto �
 Premissas do curso: sem links customizados, links não expiram e analytics é "bom ter" (os dois últimos entram na Etapa 5).
 
 ## Requisitos funcionais
-- [ ] RF-01 — Criar link curto a partir de uma URL longa.
-- [ ] RF-02 — `GET /{code}` redireciona para a URL original.
-- [ ] RF-03 — Código com até 7 caracteres base62 (`0-9a-zA-Z`) que nunca se repete.
+- [x] RF-01 — Criar link curto a partir de uma URL longa.
+- [x] RF-02 — `GET /{code}` redireciona para a URL original.
+- [x] RF-03 — Código com até 7 caracteres base62 (`0-9a-zA-Z`) que nunca se repete.
 - [ ] RF-04 — Códigos não são enumeráveis: decodificar um código e somar 1 não pode gerar outro link válido de forma trivial.
 - [ ] RF-05 (Etapa 5) — Expiração opcional por link.
 - [ ] RF-06 (Etapa 5) — Contagem de cliques por link.
@@ -86,7 +86,7 @@ flowchart LR
 - Desativar link: marca no banco e invalida o cache. Explicar por que isso só funciona com `302`.
 
 ## Critérios de aceite
-- [ ] Testes cobrem criação, redirect, `404` e unicidade.
+- [x] Testes cobrem criação, redirect, `404` e unicidade.
 - [ ] Etapa 2+: 1.000 criações concorrentes geram 1.000 códigos distintos.
 - [ ] Etapa 3: 200 requisições ao mesmo código geram 1 leitura no banco.
 - [ ] Etapa 3: com o Redis parado, o redirect continua funcionando.

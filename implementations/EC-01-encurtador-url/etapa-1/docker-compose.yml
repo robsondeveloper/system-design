@@ -1,0 +1,56 @@
+# EC-01 Etapa 1 — app + Postgres.
+#   docker compose up -d --build
+#   curl -X POST localhost:10180/api/links -H 'Content-Type: application/json' -d '{"url":"https://example.com"}'
+#
+# Nome fixo do projeto: sem ele o compose usaria o nome da pasta ("etapa-1"), igual ao das
+# outras etapas 1 de outros ECs, e eles dividiriam containers e volumes.
+name: ec01-etapa1
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: shortener
+      POSTGRES_USER: shortener
+      POSTGRES_PASSWORD: shortener
+    ports:
+      - "10132:5432"   # só para inspeção (psql); o app usa postgres:5432 na rede do compose
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shortener -d shortener"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shortener
+      SHORTENER_BASE_URL: http://localhost:10180
+      # Experimento hash vs contador: CODE_STRATEGY=hash HASH_LENGTH=4 docker compose up -d
+      SHORTENER_CODE_STRATEGY: ${CODE_STRATEGY:-counter}
+      SHORTENER_HASH_LENGTH: ${HASH_LENGTH:-7}
+      # Experimento 301 vs 302: REDIRECT_STATUS=301 LOG_LEVEL=DEBUG docker compose up -d
+      SHORTENER_REDIRECT_STATUS: ${REDIRECT_STATUS:-302}
+      LOGGING_LEVEL_DEV_SYSTEMDESIGN_SHORTENER: ${LOG_LEVEL:-INFO}
+    ports:
+      - "10180:8080"
+
+  # Fora do "up": só roda com "docker compose run --rm k6 run /scripts/<script>.js".
+  # Fica na rede do compose e fala direto com app:8080, sem precisar de k6 no host.
+  # Sem depends_on de propósito: com ele, o "run" recriaria o app com as variáveis do
+  # shell atual e desfaria um CODE_STRATEGY=hash passado no "up". O script espera o app.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      BASE_URL: http://app:8080
+    volumes:
+      - ./load:/scripts:ro
+
+volumes:
+  pgdata:
