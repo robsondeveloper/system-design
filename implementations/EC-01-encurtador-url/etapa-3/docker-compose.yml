@@ -1,0 +1,106 @@
+# EC-01 Etapa 3 — app + Postgres + Redis: cache-aside no caminho de leitura do redirect.
+#   docker compose up -d --build
+#   curl -X POST localhost:10180/api/links -H 'Content-Type: application/json' -d '{"url":"https://example.com"}'
+#
+# Nome fixo do projeto: sem ele o compose usaria o nome da pasta ("etapa-3"), igual ao das
+# outras etapas 3 de outros ECs, e eles dividiriam containers e volumes.
+# As portas são as das Etapas 1 e 2: rode uma de cada vez ("docker compose down" na outra pasta).
+name: ec01-etapa3
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: shortener
+      POSTGRES_USER: shortener
+      POSTGRES_PASSWORD: shortener
+    ports:
+      - "10132:5432"   # só para inspeção (psql); o app usa postgres:5432 na rede do compose
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shortener -d shortener"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Cache, não banco: sem persistência (--save "" e --appendonly no) e sem volume. O que se perde
+  # num restart volta do Postgres no próximo miss. O limite de memória e a política de despejo
+  # são o que faz dele um cache: cheio, ele tira o link menos usado em vez de recusar escritas.
+  #   REDIS_MAXMEMORY=4mb REDIS_POLICY=noeviction docker compose up -d
+  redis:
+    image: redis:8
+    command:
+      - redis-server
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-64mb}
+      - --maxmemory-policy
+      - ${REDIS_POLICY:-allkeys-lru}
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    ports:
+      - "10179:6379"   # só para inspeção (redis-cli -p 10179); o app usa redis:6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: ./backend
+    # O Redis entra no depends_on só para a primeira subida vir com o cache quente de saída.
+    # O app não precisa dele: com o Redis fora, sobe e serve tudo pelo Postgres (RNF-04).
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shortener
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SHORTENER_BASE_URL: http://localhost:10180
+      # Camadas do cache. Antes/depois no mesmo build:
+      #   LOCAL_CACHE_SIZE=0 REDIS_CACHE=false docker compose up -d   (caminho de leitura da Etapa 2)
+      #   LOCAL_CACHE_SIZE=0 docker compose up -d                     (só o Redis)
+      SHORTENER_CACHE_LOCALSIZE: ${LOCAL_CACHE_SIZE:-1000}
+      SHORTENER_CACHE_REDIS: ${REDIS_CACHE:-true}
+      # Cache stampede: COALESCE=false docker compose up -d
+      SHORTENER_CACHE_COALESCE: ${COALESCE:-true}
+      # Quanto um GET no Redis travado pode atrasar o redirect antes do fallback para o banco.
+      SPRING_DATA_REDIS_TIMEOUT: ${REDIS_TIMEOUT:-20ms}
+      # Experimento hash vs contador: CODE_STRATEGY=hash HASH_LENGTH=4 docker compose up -d
+      SHORTENER_CODE_STRATEGY: ${CODE_STRATEGY:-counter}
+      SHORTENER_HASH_LENGTH: ${HASH_LENGTH:-7}
+      # Experimento da race condition: COUNTER=naive docker compose up -d
+      #   sequence | update-returning | select-for-update | naive | naive-transaction
+      SHORTENER_COUNTER: ${COUNTER:-sequence}
+      # Experimento de enumeração: SCRAMBLER=affine docker compose up -d   (feistel | affine | none)
+      SHORTENER_SCRAMBLER: ${SCRAMBLER:-feistel}
+      # Segredos do embaralhamento. Os padrões são os valores de laboratório do application.yml;
+      # em produção viriam de um cofre de segredos, nunca do repositório.
+      SHORTENER_AFFINEMULTIPLIER: ${AFFINE_MULTIPLIER:-2176477521915}
+      SHORTENER_AFFINEOFFSET: ${AFFINE_OFFSET:-67317589936}
+      SHORTENER_FEISTELKEY: ${FEISTEL_KEY:-iOMWoTgWqLD1Q68kQRuTsfUcfc9BO2yw}
+      # Experimento 301 vs 302: REDIRECT_STATUS=301 LOG_LEVEL=DEBUG docker compose up -d
+      SHORTENER_REDIRECT_STATUS: ${REDIRECT_STATUS:-302}
+      LOGGING_LEVEL_DEV_SYSTEMDESIGN_SHORTENER: ${LOG_LEVEL:-INFO}
+    ports:
+      - "10180:8080"
+
+  # Fora do "up": só roda com "docker compose run --rm k6 run /scripts/<script>.js".
+  # Fica na rede do compose e fala direto com app:8080, sem precisar de k6 no host.
+  # Sem depends_on de propósito: com ele, o "run" recriaria o app com as variáveis do
+  # shell atual e desfaria um LOCAL_CACHE_SIZE=0 passado no "up". O script espera o app.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      BASE_URL: http://app:8080
+    volumes:
+      - ./load:/scripts:ro
+
+volumes:
+  pgdata:

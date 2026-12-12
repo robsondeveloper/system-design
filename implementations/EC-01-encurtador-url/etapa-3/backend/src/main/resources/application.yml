@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: shortener
+  web:
+    error:
+      include-message: always   # o 400 diz o que está errado na url
+  datasource:
+    # Padrão para rodar o app no host com o Postgres do compose; no compose e nos testes
+    # a URL é sobrescrita.
+    url: jdbc:postgresql://localhost:10132/shortener
+    username: shortener
+    password: shortener
+  data:
+    redis:
+      # Padrão para rodar no host com o Redis do compose; no compose e nos testes é sobrescrito.
+      host: localhost
+      port: 10179
+      # Timeout curto de propósito: o fallback é uma leitura no Postgres que leva ~1 ms. Esperar
+      # mais que algumas vezes isso pelo cache não compensa, e um timeout falso custa só uma
+      # leitura no banco. Com o Redis travado, é o quanto cada miss do LRU local fica mais lento.
+      timeout: 20ms
+      connect-timeout: 100ms
+
+shortener:
+  base-url: http://localhost:8080
+  code-strategy: counter   # counter | hash
+  # sequence | update-returning | select-for-update | naive | naive-transaction
+  # Só a sequence é para valer; as outras existem para o experimento da race condition.
+  counter: sequence
+  scrambler: feistel       # feistel | affine | none
+  # Segredos do embaralhamento. São valores de laboratório: em produção vêm de um cofre de
+  # segredos, e quem os conhece consegue enumerar os links.
+  # P ≈ 62⁷/φ (razão áurea): ímpar, não múltiplo de 31, e espalha bem números consecutivos.
+  affine-multiplier: 2176477521915
+  affine-offset: 67317589936
+  feistel-key: iOMWoTgWqLD1Q68kQRuTsfUcfc9BO2yw
+  hash-length: 7
+  max-attempts: 10
+  redirect-status: 302
+  cache:
+    local-size: 1000   # LRU em memória para as hot keys; 0 desliga
+    redis: true        # false + local-size 0 = caminho de leitura da Etapa 2
+    coalesce: true     # junta misses simultâneos do mesmo código numa ida só
+
+# O endpoint prometheus do Actuator responde em /metrics (convenção do repositório).
+# Só health e prometheus ficam expostos; o endpoint "metrics" do Actuator (JSON) também
+# usaria /metrics e por isso fica de fora.
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  # O Redis fica fora do /health. Com ele dentro, o Redis parado poria o app inteiro em DOWN
+  # (503), e um load balancer tiraria de rotação uma instância que ainda serve todos os redirects
+  # pelo banco. O cache é camada de performance, não dependência (RNF-04).
+  health:
+    redis:
+      enabled: false
