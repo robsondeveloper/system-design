@@ -1,0 +1,50 @@
+# EC-02 Etapa 2 — um gateway com três algoritmos em memória, escolhidos por config
+# (fixed window, sliding window log, token bucket), na frente de um upstream fictício.
+#   docker compose up -d --build
+#   curl -i localhost:10280/api/links/abc -H 'X-User-Id: alice'
+#
+# Nome fixo do projeto: sem ele o compose usaria o nome da pasta ("etapa-1"), igual ao das
+# etapas 1 de outros ECs, e eles dividiriam containers.
+name: ec02-etapa2
+
+services:
+  # Serviço protegido. Sem porta no host: só se chega a ele pelo gateway (ou pelo k6, que
+  # está na rede do compose e o chama direto para medir o custo do gateway).
+  upstream:
+    build:
+      context: ./backend
+      args:
+        SERVICE: upstream
+
+  gateway:
+    build:
+      context: ./backend
+      args:
+        SERVICE: gateway
+    depends_on:
+      - upstream
+    environment:
+      GATEWAY_UPSTREAM_URL: http://upstream:8080
+      # RF-03: 100/min por padrão. Lab do curso: RATE_LIMIT=10 docker compose up -d
+      GATEWAY_RATE_LIMIT_LIMIT: ${RATE_LIMIT:-100}
+      GATEWAY_RATE_LIMIT_WINDOW: ${RATE_WINDOW:-60s}
+      # fixed-window | sliding-log | token-bucket. Ex.: ALGORITHM=sliding-log docker compose up -d
+      GATEWAY_RATE_LIMIT_ALGORITHM: ${ALGORITHM:-token-bucket}
+      # Token bucket: vazios = derivados do limite (capacidade = limite, refill = limite/janela).
+      # Ex.: RATE_LIMIT=10 TB_CAPACITY=20 ALGORITHM=token-bucket docker compose up -d
+      GATEWAY_RATE_LIMIT_TOKEN_BUCKET_CAPACITY: ${TB_CAPACITY:-}
+      GATEWAY_RATE_LIMIT_TOKEN_BUCKET_REFILL_PER_SECOND: ${TB_REFILL_PER_SECOND:-}
+    ports:
+      - "10280:8080"   # entrada do sistema
+
+  # Fora do "up": só roda com "docker compose run --rm k6 run /scripts/<script>.js".
+  # Sem depends_on de propósito: com ele, o "run" recriaria o gateway com as variáveis do
+  # shell atual e desfaria um RATE_LIMIT=10 passado no "up". O script espera os serviços.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      UPSTREAM_URL: http://upstream:8080
+    volumes:
+      - ./load:/scripts:ro

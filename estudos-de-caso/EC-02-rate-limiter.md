@@ -88,7 +88,7 @@ flowchart LR
 
 ## Critérios de aceite
 - [x] Testes cobrem: dentro do limite passa, acima do limite `429` com `Retry-After`, headers presentes, identificação por conta e por IP.
-- [ ] Etapa 2: teste determinístico (relógio injetável) de cada algoritmo, incluindo a borda da janela.
+- [x] Etapa 2: teste determinístico (relógio injetável) de cada algoritmo, incluindo a borda da janela.
 - [ ] Etapa 3: 500 requisições concorrentes do mesmo cliente, com capacidade 100 e 3 gateways → exatamente 100 permitidas.
 - [ ] Etapa 4: com o Redis parado, a rota fail-open responde normalmente e a rota fail-closed responde `503`.
 - [ ] `NOTES.md` em cada etapa.
