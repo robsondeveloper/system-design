@@ -16,7 +16,7 @@ Um usuário escreve um script que chama a API 1M de vezes por hora: enche o banc
 - [x] RF-03 — Limite padrão de 100 requisições/minuto por cliente (configurável; o lab usa 10/min).
 - [x] RF-04 — Excedeu o limite: `429 Too Many Requests` com header `Retry-After` (segundos). Rejeitar, não enfileirar.
 - [x] RF-05 — Toda resposta permitida inclui `X-RateLimit-Limit`, `X-RateLimit-Remaining` e `X-RateLimit-Reset`.
-- [ ] RF-06 (Etapa 4) — Regras por endpoint (ex.: login mais restrito, leitura mais folgada).
+- [x] RF-06 (Etapa 4) — Regras por endpoint (ex.: login mais restrito, leitura mais folgada).
 
 ## Requisitos não funcionais
 - RNF-01 — Transparente para usuários normais: quem respeita o limite não percebe que ele existe.
@@ -90,7 +90,7 @@ flowchart LR
 - [x] Testes cobrem: dentro do limite passa, acima do limite `429` com `Retry-After`, headers presentes, identificação por conta e por IP.
 - [x] Etapa 2: teste determinístico (relógio injetável) de cada algoritmo, incluindo a borda da janela.
 - [x] Etapa 3: 500 requisições concorrentes do mesmo cliente, com capacidade 100 e 3 gateways → exatamente 100 permitidas.
-- [ ] Etapa 4: com o Redis parado, a rota fail-open responde normalmente e a rota fail-closed responde `503`.
+- [x] Etapa 4: com o Redis parado, a rota fail-open responde normalmente e a rota fail-closed responde `503`.
 - [ ] `NOTES.md` em cada etapa.
 
 ## Experimentos

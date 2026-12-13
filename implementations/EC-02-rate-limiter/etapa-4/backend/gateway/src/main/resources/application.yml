@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: gateway
+  config:
+    # RF-06: as regras por rota ficam num arquivo próprio. Padrão: o rules.yml do jar. No compose,
+    # GATEWAY_RULES_FILE=file:/config/rules.yml aponta para o mesmo arquivo, montado do código-fonte:
+    # editar a regra e reiniciar os gateways, sem rebuild.
+    import: ${GATEWAY_RULES_FILE:classpath:rules.yml}
+  data:
+    redis:
+      # Padrão para rodar no host; no compose é redis:6379.
+      host: localhost
+      port: 6379
+      # O timeout é o teto do que o limiter acrescenta quando o Redis trava. Na Etapa 3 era 2 s
+      # (o padrão do Lettuce é 60 s), e cada requisição esperava isso para levar um 500. A decisão
+      # normal leva ~0,1 ms: 50 ms é 400 × isso, folga para pausas de GC sem que um Redis travado
+      # segure as threads do Tomcat.
+      timeout: 50ms
+      connect-timeout: 50ms
+
+gateway:
+  # Padrão para rodar o gateway no host; no compose é http://upstream:8080.
+  upstream-url: http://localhost:8081
+  node-id: ${HOSTNAME:local}
+  # IPs ou faixas CIDR do load balancer. Só deles o X-Forwarded-For é aceito.
+  trusted-proxies: []
+
+management:
+  # O health do Actuator incluiria o Redis, e o /health daria DOWN (503) quando ele cai. Um load
+  # balancer que usa o /health tiraria TODOS os gateways de uma vez: o fail-open viraria
+  # fail-closed para o sistema inteiro. O gateway continua saudável sem o Redis; quem degrada é o
+  # limite, e isso aparece em ratelimit_store_errors_total.
+  health:
+    redis:
+      enabled: false
+  # O endpoint prometheus do Actuator responde em /metrics (convenção do repositório).
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics

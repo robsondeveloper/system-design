@@ -1,0 +1,105 @@
+# EC-02 Etapa 4: regras de limite por rota (rules.yml) e modo de falha por regra. Três gateways
+# atrás do nginx, com o token bucket no Redis (script Lua) e um timeout de 50 ms para o Redis.
+#   docker compose up -d --build
+#   curl -i -X POST localhost:10280/api/login -H 'Content-Type: application/json' -d '{"username":"a","password":"b"}'
+#   docker compose stop redis      # login: 503 (fail-closed); /api/links: passa (fail-open)
+#   docker compose pause redis     # o mesmo, mas cada requisição espera os 50 ms do timeout
+#
+# Nome fixo do projeto: sem ele o compose usaria o nome da pasta ("etapa-4"), igual ao das
+# etapas 4 de outros ECs, e eles dividiriam containers.
+name: ec02-etapa4
+
+# Os três gateways são a mesma imagem com o mesmo ambiente; muda só o GATEWAY_NODE_ID.
+x-gateway: &gateway
+  build:
+    context: ./backend
+    args:
+      SERVICE: gateway
+  image: ec02-etapa4-gateway
+  depends_on:
+    - upstream
+    - redis
+  volumes:
+    # O rules.yml do código-fonte, montado: editar e "docker compose restart gateway-1 gateway-2
+    # gateway-3", sem rebuild. É o mesmo arquivo que vai dentro do jar.
+    - ./backend/gateway/src/main/resources/rules.yml:/config/rules.yml:ro
+  environment: &gateway-env
+    GATEWAY_UPSTREAM_URL: http://upstream:8080
+    GATEWAY_RULES_FILE: file:/config/rules.yml
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATA_REDIS_PORT: 6379
+    # 50 ms (application.yml). REDIS_TIMEOUT=2s reproduz a Etapa 3; REDIS_TIMEOUT=1ms mostra o
+    # timeout curto demais, que faz falhar quem estava só um pouco lento.
+    SPRING_DATA_REDIS_TIMEOUT: ${REDIS_TIMEOUT:-50ms}
+    # Só o nginx (IP fixo, abaixo) pode dizer quem é o cliente no X-Forwarded-For.
+    GATEWAY_TRUSTED_PROXIES: 10.202.4.10
+
+services:
+  # Serviço protegido. Sem porta no host: só se chega a ele pelo gateway (ou pelo k6).
+  upstream:
+    build:
+      context: ./backend
+      args:
+        SERVICE: upstream
+
+  # Estado compartilhado do rate limit. Nada persiste (--save "" e --appendonly no): perder os
+  # contadores num restart só devolve o balde cheio a quem estava perto do limite.
+  redis:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "10279:6379"   # só para inspeção (redis-cli -p 10279); os gateways usam redis:6379
+
+  # Sem porta no host: a entrada é o load balancer. O k6 chama cada um direto, pela rede do
+  # compose, para ler o /metrics de cada gateway.
+  gateway-1:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-1
+  gateway-2:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-2
+  gateway-3:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-3
+
+  lb:
+    image: nginx:1.29-alpine
+    depends_on:
+      - gateway-1
+      - gateway-2
+      - gateway-3
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      default:
+        # IP fixo: é ele que os gateways aceitam como proxy confiável.
+        ipv4_address: 10.202.4.10
+    ports:
+      - "10280:80"   # entrada do sistema
+
+  # Fora do "up": só roda com "docker compose run --rm k6 run /scripts/<script>.js".
+  # Sem depends_on de propósito: com ele, o "run" recriaria os gateways com as variáveis do
+  # shell atual e desfaria um REDIS_TIMEOUT passado no "up". O script espera os serviços.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      GATEWAY_URL: http://lb:80
+      GATEWAY_NODES: http://gateway-1:8080,http://gateway-2:8080,http://gateway-3:8080
+      UPSTREAM_URL: http://upstream:8080
+    volumes:
+      - ./load:/scripts:ro
+
+networks:
+  default:
+    # Sub-rede fixa para o nginx ter um IP conhecido (o proxy confiável dos gateways). Outra que a
+    # da Etapa 3 (10.202.3.0/24), para as duas não colidirem se uma ficar de pé por engano.
+    ipam:
+      config:
+        - subnet: 10.202.4.0/24

@@ -1,0 +1,39 @@
+# RF-06: regras de rate limit por rota. Cada regra é um token bucket próprio por cliente:
+#   capacity           rajada máxima (fichas no balde)
+#   refill-per-minute  taxa sustentada (vazio = capacity: N/min com rajada de N)
+#   failure-mode       o que fazer se o Redis não responder em 50 ms:
+#                        open   deixa passar sem limite (API comum)
+#                        closed responde 503 (onde o limite é a defesa, como o login)
+#
+# Vale a primeira regra que casar com o método e o caminho, na ordem do arquivo; o que não casar
+# com nenhuma usa a default-rule. Os caminhos são padrões do Spring: {variavel}, * e **.
+#
+# No compose, este arquivo é montado nos gateways: depois de editar,
+#   docker compose restart gateway-1 gateway-2 gateway-3
+gateway:
+  rate-limit:
+    rules:
+      # Cada tentativa é uma senha adivinhada. Fail-closed: sem o limite, um ataque de força
+      # bruta corre solto enquanto o Redis estiver fora.
+      - name: login
+        method: POST
+        path: /api/login
+        capacity: 5
+        failure-mode: closed
+      # Escreve no banco: 100/min é muito para um humano e pouco para um script de spam.
+      - name: create-link
+        method: POST
+        path: /api/links
+        capacity: 100
+        failure-mode: open
+      # Leitura barata (cache) e é o produto. Folgada, e fail-open: o redirecionamento não pode
+      # parar porque o contador caiu.
+      - name: read-link
+        method: GET
+        path: /api/links/{code}
+        capacity: 10000
+        failure-mode: open
+    # Qualquer outra rota: o limite padrão do RF-03.
+    default-rule:
+      capacity: 100
+      failure-mode: open
