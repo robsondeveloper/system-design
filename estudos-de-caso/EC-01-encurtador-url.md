@@ -16,9 +16,9 @@ Premissas do curso: sem links customizados, links não expiram e analytics é "b
 - [x] RF-02 — `GET /{code}` redireciona para a URL original.
 - [x] RF-03 — Código com até 7 caracteres base62 (`0-9a-zA-Z`) que nunca se repete.
 - [x] RF-04 — Códigos não são enumeráveis: decodificar um código e somar 1 não pode gerar outro link válido de forma trivial.
-- [ ] RF-05 (Etapa 5) — Expiração opcional por link.
-- [ ] RF-06 (Etapa 5) — Contagem de cliques por link.
-- [ ] RF-07 (Etapa 5) — Desativar um link (ex.: aponta para um golpe).
+- [x] RF-05 (Etapa 5) — Expiração opcional por link.
+- [x] RF-06 (Etapa 5) — Contagem de cliques por link.
+- [x] RF-07 (Etapa 5) — Desativar um link (ex.: aponta para um golpe).
 
 ## Requisitos não funcionais
 - RNF-01 — Latência: redirect em poucos milissegundos quando o código está em cache.
@@ -91,7 +91,7 @@ flowchart LR
 - [x] Etapa 3: 200 requisições ao mesmo código geram 1 leitura no banco.
 - [x] Etapa 3: com o Redis parado, o redirect continua funcionando.
 - [x] Etapa 4: reiniciar uma instância não gera código repetido (lacunas na sequência são aceitáveis).
-- [ ] `NOTES.md` em cada etapa.
+- [x] `NOTES.md` em cada etapa.
 
 ## Experimentos
 1. **Lab do curso:** crie um link e dispare 200 requisições para ele. Etapa 1: 200 leituras no banco. Etapa 3: 1.
