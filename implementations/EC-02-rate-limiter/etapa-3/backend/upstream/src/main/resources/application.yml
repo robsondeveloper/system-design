@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: upstream
+
+# O endpoint prometheus do Actuator responde em /metrics (convenção do repositório).
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics

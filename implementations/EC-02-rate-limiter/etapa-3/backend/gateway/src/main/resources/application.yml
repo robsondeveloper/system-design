@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: gateway
+  data:
+    redis:
+      # Padrão para rodar no host; no compose é redis:6379.
+      host: localhost
+      port: 6379
+      # O padrão do Lettuce é 60 s. A Etapa 4 encurta para ~50 ms e decide o que fazer quando estoura
+      # (fail-open ou fail-closed); aqui, só para uma queda não segurar a requisição por um minuto.
+      timeout: 2s
+
+gateway:
+  # Padrão para rodar o gateway no host; no compose é http://upstream:8080.
+  upstream-url: http://localhost:8081
+  node-id: ${HOSTNAME:local}
+  # IPs ou faixas CIDR do load balancer. Só deles o X-Forwarded-For é aceito.
+  trusted-proxies: []
+  rate-limit:
+    algorithm: token-bucket   # fixed-window | sliding-log | token-bucket
+    store: redis-lua          # memory | redis-naive (só token-bucket) | redis-lua
+    limit: 100                # RF-03: 100/min por cliente; o lab do curso usa 10
+    window: 60s
+    # Vazios: capacidade = limit (rajada de 100) e refill = limit / window (100/60 ≈ 1,67 ficha/s).
+    token-bucket:
+      capacity:
+      refill-per-second:
+
+# O endpoint prometheus do Actuator responde em /metrics (convenção do repositório).
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics

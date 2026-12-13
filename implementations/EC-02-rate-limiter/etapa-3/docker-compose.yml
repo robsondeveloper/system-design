@@ -1,0 +1,105 @@
+# EC-02 Etapa 3 — três gateways atrás de um load balancer (nginx, round-robin), com o estado do
+# rate limit em memória (cada gateway o seu) ou no Redis (compartilhado), escolhido por STORE.
+#   docker compose up -d --build                 # redis-lua: o limite vale por cliente
+#   STORE=memory docker compose up -d            # antes: cada gateway conta só o que viu
+#   STORE=redis-naive docker compose up -d       # Redis sem atomicidade: race condition
+#   curl -i localhost:10280/api/links/abc -H 'X-User-Id: alice'
+#
+# Nome fixo do projeto: sem ele o compose usaria o nome da pasta ("etapa-3"), igual ao das
+# etapas 3 de outros ECs, e eles dividiriam containers.
+name: ec02-etapa3
+
+# Os três gateways são a mesma imagem com o mesmo ambiente; muda só o GATEWAY_NODE_ID.
+x-gateway: &gateway
+  build:
+    context: ./backend
+    args:
+      SERVICE: gateway
+  image: ec02-etapa3-gateway
+  depends_on:
+    - upstream
+    - redis
+  environment: &gateway-env
+    GATEWAY_UPSTREAM_URL: http://upstream:8080
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATA_REDIS_PORT: 6379
+    # memory | redis-naive (só token-bucket) | redis-lua
+    GATEWAY_RATE_LIMIT_STORE: ${STORE:-redis-lua}
+    # RF-03: 100/min por padrão. Lab do curso: RATE_LIMIT=10 docker compose up -d
+    GATEWAY_RATE_LIMIT_LIMIT: ${RATE_LIMIT:-100}
+    GATEWAY_RATE_LIMIT_WINDOW: ${RATE_WINDOW:-60s}
+    GATEWAY_RATE_LIMIT_ALGORITHM: ${ALGORITHM:-token-bucket}
+    GATEWAY_RATE_LIMIT_TOKEN_BUCKET_CAPACITY: ${TB_CAPACITY:-}
+    GATEWAY_RATE_LIMIT_TOKEN_BUCKET_REFILL_PER_SECOND: ${TB_REFILL_PER_SECOND:-}
+    # Só o nginx (IP fixo, abaixo) pode dizer quem é o cliente no X-Forwarded-For.
+    # TRUSTED_PROXIES= docker compose up -d mostra o problema: todo anônimo vira o IP do nginx.
+    GATEWAY_TRUSTED_PROXIES: ${TRUSTED_PROXIES-10.202.3.10}
+
+services:
+  # Serviço protegido. Sem porta no host: só se chega a ele pelo gateway (ou pelo k6).
+  upstream:
+    build:
+      context: ./backend
+      args:
+        SERVICE: upstream
+
+  # Estado compartilhado do rate limit. Nada persiste (--save "" e --appendonly no): perder os
+  # contadores num restart só zera os limites de quem estava perto deles.
+  redis:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "10279:6379"   # só para inspeção (redis-cli -p 10279); os gateways usam redis:6379
+
+  # Sem porta no host: a entrada é o load balancer. O k6 chama cada um direto, pela rede do
+  # compose, para ler o /metrics de cada gateway.
+  gateway-1:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-1
+  gateway-2:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-2
+  gateway-3:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-3
+
+  lb:
+    image: nginx:1.29-alpine
+    depends_on:
+      - gateway-1
+      - gateway-2
+      - gateway-3
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      default:
+        # IP fixo: é ele que os gateways aceitam como proxy confiável.
+        ipv4_address: 10.202.3.10
+    ports:
+      - "10280:80"   # entrada do sistema
+
+  # Fora do "up": só roda com "docker compose run --rm k6 run /scripts/<script>.js".
+  # Sem depends_on de propósito: com ele, o "run" recriaria os gateways com as variáveis do
+  # shell atual e desfaria um STORE=memory passado no "up". O script espera os serviços.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      GATEWAY_URL: http://lb:80
+      GATEWAY_NODES: http://gateway-1:8080,http://gateway-2:8080,http://gateway-3:8080
+      UPSTREAM_URL: http://upstream:8080
+    volumes:
+      - ./load:/scripts:ro
+
+networks:
+  default:
+    # Sub-rede fixa para o nginx ter um IP conhecido (o proxy confiável dos gateways).
+    ipam:
+      config:
+        - subnet: 10.202.3.0/24
