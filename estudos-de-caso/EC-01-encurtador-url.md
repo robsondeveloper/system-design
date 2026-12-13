@@ -90,7 +90,7 @@ flowchart LR
 - [x] Etapa 2+: 1.000 criações concorrentes geram 1.000 códigos distintos.
 - [x] Etapa 3: 200 requisições ao mesmo código geram 1 leitura no banco.
 - [x] Etapa 3: com o Redis parado, o redirect continua funcionando.
-- [ ] Etapa 4: reiniciar uma instância não gera código repetido (lacunas na sequência são aceitáveis).
+- [x] Etapa 4: reiniciar uma instância não gera código repetido (lacunas na sequência são aceitáveis).
 - [ ] `NOTES.md` em cada etapa.
 
 ## Experimentos
