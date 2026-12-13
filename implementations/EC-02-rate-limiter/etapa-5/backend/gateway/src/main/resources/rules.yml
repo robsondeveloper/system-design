@@ -1,0 +1,55 @@
+# RF-06: regras de rate limit por rota. Cada regra é um token bucket próprio por cliente:
+#   capacity           rajada máxima (fichas no balde)
+#   refill-per-minute  taxa sustentada (vazio = capacity: N/min com rajada de N)
+#   sync               quem decide (Etapa 5):
+#                        every-request  o Redis, a cada requisição: exato (padrão)
+#                        periodic       o gateway, com um balde local acertado com o Redis a cada
+#                                       sync-interval: quase sem idas ao Redis, mas o limite fica
+#                                       frouxo entre os acertos (até N × com N gateways)
+#   failure-mode       o que fazer se o Redis não responder em 50 ms:
+#                        open    deixa passar sem limite (API comum)
+#                        closed  responde 503 (onde o limite é a defesa, como o login)
+#                        local   continua com o balde local de cada gateway (só com periodic)
+#
+# Vale a primeira regra que casar com o método e o caminho, na ordem do arquivo; o que não casar
+# com nenhuma usa a default-rule. Os caminhos são padrões do Spring: {variavel}, * e **.
+#
+# No compose, este arquivo é montado nos gateways: depois de editar,
+#   docker compose restart gateway-1 gateway-2 gateway-3
+gateway:
+  rate-limit:
+    # De quanto em quanto tempo as regras periodic acertam o balde local com o Redis.
+    sync-interval: 200ms
+    rules:
+      # Cada tentativa é uma senha adivinhada. Exato (every-request): com 5 fichas, errar por
+      # 3 gateways × 5 seria triplicar o limite. Fail-closed: sem o limite, um ataque de força
+      # bruta corre solto enquanto o Redis estiver fora.
+      - name: login
+        method: POST
+        path: /api/login
+        capacity: 5
+        sync: every-request
+        failure-mode: closed
+      # Escreve no banco: 100/min é muito para um humano e pouco para um script de spam. Exato,
+      # porque é o critério da Etapa 3 (500 concorrentes, 3 gateways: exatamente 100).
+      - name: create-link
+        method: POST
+        path: /api/links
+        capacity: 100
+        sync: every-request
+        failure-mode: open
+      # Leitura barata (cache) e é o produto. Folgada, e periodic: algumas centenas de leituras a
+      # mais entre dois acertos não fazem diferença num limite de 10.000, e o tráfego mais
+      # pesado do sistema deixa de pagar uma ida ao Redis por requisição. Com o Redis fora, o
+      # balde local continua limitando (local), em vez de deixar passar tudo.
+      - name: read-link
+        method: GET
+        path: /api/links/{code}
+        capacity: 10000
+        sync: periodic
+        failure-mode: local
+    # Qualquer outra rota: o limite padrão do RF-03.
+    default-rule:
+      capacity: 100
+      sync: every-request
+      failure-mode: open

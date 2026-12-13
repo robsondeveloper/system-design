@@ -1,0 +1,121 @@
+# EC-02 Etapa 5: otimizações de grande escala. Três gateways atrás do nginx, como na Etapa 4, e:
+#   - contador local nos gateways para as regras "periodic" (leitura), acertado com o Redis a
+#     cada 200 ms; cliente bloqueado recusado sem ir ao Redis;
+#   - três Redis (shards), cada cliente num só: hash(cliente) % 3.
+#   docker compose up -d --build
+#   curl -i localhost:10280/api/links/abc -H 'X-User-Id: alice'    # X-RateLimit-Decided-By: local
+#   docker compose stop redis-1    # só os clientes do shard 1: login 503, leitura no balde local
+#
+# Nome fixo do projeto: sem ele o compose usaria o nome da pasta ("etapa-5"), igual ao das
+# etapas 5 de outros ECs, e eles dividiriam containers.
+name: ec02-etapa5
+
+# Os três gateways são a mesma imagem com o mesmo ambiente; muda só o GATEWAY_NODE_ID.
+x-gateway: &gateway
+  build:
+    context: ./backend
+    args:
+      SERVICE: gateway
+  image: ec02-etapa5-gateway
+  depends_on:
+    - upstream
+    - redis-0
+    - redis-1
+    - redis-2
+  volumes:
+    # O rules.yml do código-fonte, montado: editar e "docker compose restart gateway-1 gateway-2
+    # gateway-3", sem rebuild. É o mesmo arquivo que vai dentro do jar.
+    - ./backend/gateway/src/main/resources/rules.yml:/config/rules.yml:ro
+  environment: &gateway-env
+    GATEWAY_UPSTREAM_URL: http://upstream:8080
+    GATEWAY_RULES_FILE: file:/config/rules.yml
+    # A mesma lista, na mesma ordem, nos três gateways: o shard de um cliente é hash % 3, e o
+    # índice é a posição nesta lista. SHARDS=redis-0:6379 roda com um Redis só, para comparar.
+    GATEWAY_REDIS_SHARDS: ${SHARDS:-redis-0:6379,redis-1:6379,redis-2:6379}
+    GATEWAY_REDIS_TIMEOUT: ${REDIS_TIMEOUT:-50ms}
+    # De quanto em quanto tempo as regras periodic acertam com o Redis (padrão do rules.yml: 200ms).
+    GATEWAY_RATE_LIMIT_SYNC_INTERVAL: ${SYNC_INTERVAL:-200ms}
+    # Só o nginx (IP fixo, abaixo) pode dizer quem é o cliente no X-Forwarded-For.
+    GATEWAY_TRUSTED_PROXIES: 10.202.5.10
+
+services:
+  # Serviço protegido. Sem porta no host: só se chega a ele pelo gateway (ou pelo k6).
+  upstream:
+    build:
+      context: ./backend
+      args:
+        SERVICE: upstream
+
+  # Estado compartilhado do rate limit, em três shards. Nada persiste (--save "" e --appendonly
+  # no): perder os contadores num restart só devolve o balde cheio a quem estava perto do limite.
+  redis-0:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "10279:6379"   # só para inspeção (redis-cli -p 10279); os gateways usam redis-0:6379
+  redis-1:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      # O sufixo 79 é do redis-0, e o 80 é a entrada: o próximo livre é o 81 (os gateways não
+      # são publicados no host, então 81 e 82 estão livres).
+      - "10281:6379"
+  redis-2:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "10282:6379"   # idem: próximo sufixo livre depois do 81
+
+  # Sem porta no host: a entrada é o load balancer. O k6 chama cada um direto, pela rede do
+  # compose, para ler o /metrics de cada gateway.
+  gateway-1:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-1
+  gateway-2:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-2
+  gateway-3:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      GATEWAY_NODE_ID: gateway-3
+
+  lb:
+    image: nginx:1.29-alpine
+    depends_on:
+      - gateway-1
+      - gateway-2
+      - gateway-3
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      default:
+        # IP fixo: é ele que os gateways aceitam como proxy confiável.
+        ipv4_address: 10.202.5.10
+    ports:
+      - "10280:80"   # entrada do sistema
+
+  # Fora do "up": só roda com "docker compose run --rm k6 run /scripts/<script>.js".
+  # Sem depends_on de propósito: com ele, o "run" recriaria os gateways com as variáveis do
+  # shell atual e desfaria um SHARDS ou SYNC_INTERVAL passado no "up". O script espera os serviços.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      GATEWAY_URL: http://lb:80
+      GATEWAY_NODES: http://gateway-1:8080,http://gateway-2:8080,http://gateway-3:8080
+      UPSTREAM_URL: http://upstream:8080
+    volumes:
+      - ./load:/scripts:ro
+
+networks:
+  default:
+    # Sub-rede fixa para o nginx ter um IP conhecido (o proxy confiável dos gateways). Outra que a
+    # das Etapas 3 e 4, para elas não colidirem se uma ficar de pé por engano.
+    ipam:
+      config:
+        - subnet: 10.202.5.0/24

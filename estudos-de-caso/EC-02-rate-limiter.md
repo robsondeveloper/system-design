@@ -91,7 +91,7 @@ flowchart LR
 - [x] Etapa 2: teste determinístico (relógio injetável) de cada algoritmo, incluindo a borda da janela.
 - [x] Etapa 3: 500 requisições concorrentes do mesmo cliente, com capacidade 100 e 3 gateways → exatamente 100 permitidas.
 - [x] Etapa 4: com o Redis parado, a rota fail-open responde normalmente e a rota fail-closed responde `503`.
-- [ ] `NOTES.md` em cada etapa.
+- [x] `NOTES.md` em cada etapa.
 
 ## Experimentos
 1. **Lab do curso:** limite de 10/min; a 11ª requisição recebe `429`.
