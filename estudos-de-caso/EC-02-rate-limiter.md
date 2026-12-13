@@ -11,11 +11,11 @@ Entender por que "contadores locais mentem em sistemas distribuídos": quando v�
 Um usuário escreve um script que chama a API 1M de vezes por hora: enche o banco de lixo e deixa o sistema lento para todos. Não é invasão, é uso abusivo. O rate limiter fica na porta de entrada (API gateway) e rejeita o excesso antes de ele virar trabalho.
 
 ## Requisitos funcionais
-- [ ] RF-01 — Gateway HTTP que encaminha requisições para um serviço upstream (um serviço fictício simples ou o EC-01).
-- [ ] RF-02 — Identificar o cliente: por conta para usuários logados (header `X-User-Id` simula a autenticação) e por IP para anônimos.
-- [ ] RF-03 — Limite padrão de 100 requisições/minuto por cliente (configurável; o lab usa 10/min).
-- [ ] RF-04 — Excedeu o limite: `429 Too Many Requests` com header `Retry-After` (segundos). Rejeitar, não enfileirar.
-- [ ] RF-05 — Toda resposta permitida inclui `X-RateLimit-Limit`, `X-RateLimit-Remaining` e `X-RateLimit-Reset`.
+- [x] RF-01 — Gateway HTTP que encaminha requisições para um serviço upstream (um serviço fictício simples ou o EC-01).
+- [x] RF-02 — Identificar o cliente: por conta para usuários logados (header `X-User-Id` simula a autenticação) e por IP para anônimos.
+- [x] RF-03 — Limite padrão de 100 requisições/minuto por cliente (configurável; o lab usa 10/min).
+- [x] RF-04 — Excedeu o limite: `429 Too Many Requests` com header `Retry-After` (segundos). Rejeitar, não enfileirar.
+- [x] RF-05 — Toda resposta permitida inclui `X-RateLimit-Limit`, `X-RateLimit-Remaining` e `X-RateLimit-Reset`.
 - [ ] RF-06 (Etapa 4) — Regras por endpoint (ex.: login mais restrito, leitura mais folgada).
 
 ## Requisitos não funcionais
@@ -87,7 +87,7 @@ flowchart LR
 - Sharding: várias instâncias de Redis, cliente → instância por hash da chave. Todos os pedidos de um cliente caem na mesma instância.
 
 ## Critérios de aceite
-- [ ] Testes cobrem: dentro do limite passa, acima do limite `429` com `Retry-After`, headers presentes, identificação por conta e por IP.
+- [x] Testes cobrem: dentro do limite passa, acima do limite `429` com `Retry-After`, headers presentes, identificação por conta e por IP.
 - [ ] Etapa 2: teste determinístico (relógio injetável) de cada algoritmo, incluindo a borda da janela.
 - [ ] Etapa 3: 500 requisições concorrentes do mesmo cliente, com capacidade 100 e 3 gateways → exatamente 100 permitidas.
 - [ ] Etapa 4: com o Redis parado, a rota fail-open responde normalmente e a rota fail-closed responde `503`.

@@ -128,7 +128,7 @@ O status fica só aqui. Legenda: ⬜ não iniciado · 🟨 em andamento · ✅ c
 | ID | Sistema | Conceitos principais | Dificuldade | Status |
 |----|---------|----------------------|-------------|--------|
 | [EC-01](estudos-de-caso/EC-01-encurtador-url.md) | Encurtador de URL | IDs únicos, base62, cache-aside, hot key, 301 vs 302 | Iniciante | ✅ |
-| [EC-02](estudos-de-caso/EC-02-rate-limiter.md) | Rate limiter | token bucket, janelas, estado compartilhado, operação atômica, fail-open/closed | Iniciante/intermediário | ⬜ |
+| [EC-02](estudos-de-caso/EC-02-rate-limiter.md) | Rate limiter | token bucket, janelas, estado compartilhado, operação atômica, fail-open/closed | Iniciante/intermediário | 🟨 |
 | [EC-03](estudos-de-caso/EC-03-notificacoes.md) | Sistema de notificações | processamento assíncrono, filas, fan-out, backoff, DLQ, idempotência, outbox | Intermediário | ⬜ |
 | [EC-04](estudos-de-caso/EC-04-news-feed.md) | News feed | fan-out on read vs on write, cache de feed, outbox, modelo híbrido | Intermediário/avançado | ⬜ |
 

@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: gateway
+
+gateway:
+  # Padrão para rodar o gateway no host; no compose é http://upstream:8080.
+  upstream-url: http://localhost:8081
+  rate-limit:
+    limit: 100     # RF-03: 100/min por cliente; o lab do curso usa 10
+    window: 60s
+
+# O endpoint prometheus do Actuator responde em /metrics (convenção do repositório).
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
